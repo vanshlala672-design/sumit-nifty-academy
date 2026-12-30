@@ -1,28 +1,10 @@
 """
 Saxena Nifty Desk — Complete Single-File Python Web Application
-==============================================================
-Run locally:
-  1. pip install flask werkzeug
-  2. (Optional) Place Sumit Saxena's QR image at: static/qr.jpg
-  3. (Optional) Set environment variables:
-       export OWNER_EMAIL="Sheetalsriv03@gmail.com"
-       export OWNER_PASSWORD="YourStrongOwnerPassword"
-       export FLASK_SECRET_KEY="change-this-secret"
-       export APP_URL="http://localhost:5000"
-       # Optional native WhatsApp Business Cloud API buttons:
-       export WHATSAPP_TOKEN="..."
-       export WHATSAPP_PHONE_ID="..."
-  4. python app.py
-  5. Open http://localhost:5000
-
-Features:
-  - Connected Login & Sign Up saved in SQLite (visible only to Owner)
-  - Nifty 50 Paper Trading Simulator (Rs.10L margin, lot sizes, live chart, positions, orders, P&L)
-  - Video Upload & Two-Part Library (Free of Cost & Paid Subscription)
-  - UPI Payment Details (Sumit Saxena | sumitsaxena1450@okicici | QR code | WhatsApp 9454590377)
-  - Structured WhatsApp request with signed Allow / Deny links (+ optional Cloud API buttons)
-  - Real-time SSE notifications WITHOUT refreshing the page when owner clicks Allow or Deny
-  - Video views & likes counts (public) + exact WHO viewed / WHO liked list (STRICTLY Owner-only)
+Run:
+  pip install flask werkzeug
+  python app.py
+Optional: place your QR image at static/qr.jpg
+Optional env vars: OWNER_EMAIL, OWNER_PASSWORD, FLASK_SECRET_KEY, APP_URL, WHATSAPP_TOKEN, WHATSAPP_PHONE_ID
 """
 
 import json
@@ -53,9 +35,6 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "nifty_trader.db"
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -95,9 +74,6 @@ app.config["MAX_CONTENT_LENGTH"] = 120 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-# ---------------------------------------------------------------------------
-# Real-time Server-Sent Events (SSE) Broker — zero page refresh notifications
-# ---------------------------------------------------------------------------
 _subscribers_lock = threading.Lock()
 _user_queues: dict[int, list[queue.Queue]] = {}
 
@@ -113,9 +89,6 @@ def push_realtime(user_id: int, event_name: str, payload: dict) -> None:
             pass
 
 
-# ---------------------------------------------------------------------------
-# SQLite Database Setup
-# ---------------------------------------------------------------------------
 def get_db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -140,7 +113,6 @@ def init_db() -> None:
             subscription_expires_at TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         );
-
         CREATE TABLE IF NOT EXISTS notifications (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -151,7 +123,6 @@ def init_db() -> None:
             created_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
-
         CREATE TABLE IF NOT EXISTS paper_portfolios (
             user_id INTEGER PRIMARY KEY,
             cash_balance REAL NOT NULL DEFAULT 1000000.0,
@@ -162,7 +133,6 @@ def init_db() -> None:
             updated_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
-
         CREATE TABLE IF NOT EXISTS paper_positions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -175,7 +145,6 @@ def init_db() -> None:
             UNIQUE(user_id, symbol),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
-
         CREATE TABLE IF NOT EXISTS paper_orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -188,7 +157,6 @@ def init_db() -> None:
             executed_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
-
         CREATE TABLE IF NOT EXISTS subscription_requests (
             id TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL,
@@ -206,7 +174,6 @@ def init_db() -> None:
             updated_at TEXT NOT NULL,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
-
         CREATE TABLE IF NOT EXISTS videos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
@@ -220,7 +187,6 @@ def init_db() -> None:
             likes_count INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
         );
-
         CREATE TABLE IF NOT EXISTS video_views (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             video_id INTEGER NOT NULL,
@@ -229,7 +195,6 @@ def init_db() -> None:
             FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
-
         CREATE TABLE IF NOT EXISTS video_likes (
             video_id INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
@@ -264,55 +229,15 @@ def init_db() -> None:
             print(f"\n[SETUP] Owner account created: {OWNER_EMAIL}")
             print(f"[SETUP] Temporary Owner Password (set OWNER_PASSWORD env to customize): {env_pw}\n")
 
-    vid_count = conn.execute("SELECT COUNT(*) AS c FROM videos").fetchone()["c"]
-    if vid_count == 0:
+    if conn.execute("SELECT COUNT(*) AS c FROM videos").fetchone()["c"] == 0:
         starter = [
-            (
-                "01. Nifty 50 Opening Range & Structure",
-                "Free foundation guide on reading the first 15-minute Nifty range and avoiding false breakouts.",
-                "free",
-                "Foundations",
-                "14:20",
-                "https://www.youtube.com/watch?v=p7HKvqRI_Bo",
-                "youtube",
-                now,
-            ),
-            (
-                "02. Capital Protection & Lot Sizing Rules",
-                "Risk-per-trade discipline and stop-loss planning for Nifty beginners.",
-                "free",
-                "Risk Control",
-                "11:45",
-                "https://www.youtube.com/watch?v=h8M5f6G2Q_o",
-                "youtube",
-                now,
-            ),
-            (
-                "03. Expiry Day Gamma & OI Shift Blueprint",
-                "Paid deep-dive into option chain unwinding and directional Nifty expiry setups.",
-                "paid",
-                "Options Strategy",
-                "26:10",
-                "https://www.youtube.com/watch?v=p7HKvqRI_Bo",
-                "youtube",
-                now,
-            ),
-            (
-                "04. 5-Minute Nifty Pullback Scalping System",
-                "Paid execution checklist covering VWAP pullbacks and trailing stops.",
-                "paid",
-                "Intraday Scalping",
-                "21:35",
-                "https://www.youtube.com/watch?v=h8M5f6G2Q_o",
-                "youtube",
-                now,
-            ),
+            ("01. Nifty 50 Opening Range & Structure", "Free foundation guide on reading the first 15-minute Nifty range.", "free", "Foundations", "14:20", "https://www.youtube.com/watch?v=p7HKvqRI_Bo", "youtube", now),
+            ("02. Capital Protection & Lot Sizing Rules", "Risk-per-trade discipline and stop-loss planning for Nifty beginners.", "free", "Risk Control", "11:45", "https://www.youtube.com/watch?v=h8M5f6G2Q_o", "youtube", now),
+            ("03. Expiry Day Gamma & OI Shift Blueprint", "Paid deep-dive into option chain unwinding and directional Nifty expiry setups.", "paid", "Options Strategy", "26:10", "https://www.youtube.com/watch?v=p7HKvqRI_Bo", "youtube", now),
+            ("04. 5-Minute Nifty Pullback Scalping System", "Paid execution checklist covering VWAP pullbacks and trailing stops.", "paid", "Intraday Scalping", "21:35", "https://www.youtube.com/watch?v=h8M5f6G2Q_o", "youtube", now),
         ]
         conn.executemany(
-            """
-            INSERT INTO videos (title, description, tier, category, duration, video_url, source_type, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
+            "INSERT INTO videos (title, description, tier, category, duration, video_url, source_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             starter,
         )
 
@@ -320,20 +245,13 @@ def init_db() -> None:
     conn.close()
 
 
-# ---------------------------------------------------------------------------
-# Helpers & Auth Decorators
-# ---------------------------------------------------------------------------
 def current_user():
     uid = session.get("user_id")
     if not uid:
         return None
     conn = get_db()
     row = conn.execute(
-        """
-        SELECT id, full_name, email, phone, experience, role,
-               subscription_status, active_plan_name, subscription_expires_at, created_at
-        FROM users WHERE id = ?
-        """,
+        "SELECT id, full_name, email, phone, experience, role, subscription_status, active_plan_name, subscription_expires_at, created_at FROM users WHERE id = ?",
         (uid,),
     ).fetchone()
     conn.close()
@@ -365,14 +283,9 @@ def send_whatsapp_cloud_api(req_row: dict) -> bool:
     allow_url = f"{APP_URL}/api/approval/{req_row['id']}/allow?token={urllib.parse.quote(req_row['approval_token'])}"
     deny_url = f"{APP_URL}/api/approval/{req_row['id']}/deny?token={urllib.parse.quote(req_row['approval_token'])}"
     body = (
-        f"New Subscription Request\n"
-        f"Name: {req_row['user_name']}\n"
-        f"Email: {req_row['user_email']}\n"
-        f"Phone: {req_row['user_phone']}\n"
-        f"Plan: {req_row['plan_name']} (Rs.{req_row['amount_inr']})\n"
-        f"UTR: {req_row['utr']}\n"
-        f"ID: {req_row['id']}\n\n"
-        f"Allow: {allow_url}\nDeny: {deny_url}"
+        f"New Subscription Request\nName: {req_row['user_name']}\nEmail: {req_row['user_email']}\n"
+        f"Phone: {req_row['user_phone']}\nPlan: {req_row['plan_name']} (Rs.{req_row['amount_inr']})\n"
+        f"UTR: {req_row['utr']}\nID: {req_row['id']}\n\nAllow: {allow_url}\nDeny: {deny_url}"
     )[:1000]
     payload = {
         "messaging_product": "whatsapp",
@@ -421,36 +334,17 @@ def apply_subscription_decision(req_id: str, decision: str, note: str = "") -> t
     )
     title = "Subscription Allowed" if is_allow else "Subscription Denied"
 
-    conn.execute(
-        "UPDATE subscription_requests SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?",
-        (status_val, msg[:240], now, req_id),
-    )
-    conn.execute(
-        "UPDATE users SET subscription_status = ?, active_plan_name = ?, subscription_expires_at = ? WHERE id = ?",
-        (user_status, plan["name"] if is_allow else "", expires, row["user_id"]),
-    )
-    cur = conn.execute(
-        "INSERT INTO notifications (user_id, title, message, kind, created_at) VALUES (?, ?, ?, ?, ?)",
-        (row["user_id"], title, msg[:400], "allow" if is_allow else "deny", now),
-    )
+    conn.execute("UPDATE subscription_requests SET status=?, admin_note=?, updated_at=? WHERE id=?", (status_val, msg[:240], now, req_id))
+    conn.execute("UPDATE users SET subscription_status=?, active_plan_name=?, subscription_expires_at=? WHERE id=?", (user_status, plan["name"] if is_allow else "", expires, row["user_id"]))
+    cur = conn.execute("INSERT INTO notifications (user_id, title, message, kind, created_at) VALUES (?, ?, ?, ?, ?)", (row["user_id"], title, msg[:400], "allow" if is_allow else "deny", now))
     notif_id = cur.lastrowid
     conn.commit()
     conn.close()
 
-    # Push instant zero-refresh update to the trader's open browser!
-    push_realtime(
-        row["user_id"],
-        "notification",
-        {
-            "id": notif_id,
-            "title": title,
-            "message": msg,
-            "kind": "allow" if is_allow else "deny",
-            "subscription_status": user_status,
-            "active_plan_name": plan["name"] if is_allow else "",
-            "created_at": now,
-        },
-    )
+    push_realtime(row["user_id"], "notification", {
+        "id": notif_id, "title": title, "message": msg, "kind": "allow" if is_allow else "deny",
+        "subscription_status": user_status, "active_plan_name": plan["name"] if is_allow else "", "created_at": now,
+    })
     return True, f"{row['user_name']} -> {status_val.upper()}"
 
 
@@ -462,8 +356,7 @@ def youtube_embed_url(url: str) -> str:
             if re.match(r"^[a-zA-Z0-9_\-]{6,20}$", vid):
                 return f"https://www.youtube.com/embed/{vid}"
         if "youtube.com" in parsed.netloc:
-            qs = urllib.parse.parse_qs(parsed.query)
-            vid = qs.get("v", [""])[0]
+            vid = urllib.parse.parse_qs(parsed.query).get("v", [""])[0]
             if re.match(r"^[a-zA-Z0-9_\-]{6,20}$", vid):
                 return f"https://www.youtube.com/embed/{vid}"
     except Exception:
@@ -471,9 +364,6 @@ def youtube_embed_url(url: str) -> str:
     return ""
 
 
-# ---------------------------------------------------------------------------
-# Routes — Static & SSE Stream
-# ---------------------------------------------------------------------------
 @app.route("/uploads/<path:filename>")
 def serve_upload(filename: str):
     return send_from_directory(UPLOAD_DIR, filename)
@@ -497,8 +387,7 @@ def sse_stream():
         try:
             while True:
                 try:
-                    msg = q.get(timeout=20)
-                    yield msg
+                    yield q.get(timeout=20)
                 except queue.Empty:
                     yield ": keep-alive\n\n"
         finally:
@@ -507,16 +396,9 @@ def sse_stream():
                 if q in lst:
                     lst.remove(q)
 
-    return Response(
-        stream_with_context(event_gen()),
-        mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return Response(stream_with_context(event_gen()), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-# ---------------------------------------------------------------------------
-# Routes — Auth (Connected Login & Sign Up saved in SQLite)
-# ---------------------------------------------------------------------------
 @app.route("/api/me")
 def api_me():
     return jsonify({"user": current_user(), "upi": OWNER_UPI_ID, "whatsapp": OWNER_WHATSAPP, "owner_name": OWNER_NAME})
@@ -532,7 +414,6 @@ def api_signup():
     experience = str(data.get("experience", "beginner"))
     if experience not in ("beginner", "intermediate", "advanced"):
         experience = "beginner"
-
     if not full_name or not email or len(password) < 6:
         return jsonify({"error": "Name, valid email, and password (6+ chars) are required."}), 400
     if email == OWNER_EMAIL:
@@ -545,10 +426,7 @@ def api_signup():
 
     now = datetime.utcnow().isoformat()
     cur = conn.execute(
-        """
-        INSERT INTO users (full_name, email, phone, experience, password_hash, role, subscription_status, created_at)
-        VALUES (?, ?, ?, ?, ?, 'trader', 'none', ?)
-        """,
+        "INSERT INTO users (full_name, email, phone, experience, password_hash, role, subscription_status, created_at) VALUES (?, ?, ?, ?, ?, 'trader', 'none', ?)",
         (full_name, email, phone, experience, generate_password_hash(password), now),
     )
     uid = cur.lastrowid
@@ -564,7 +442,6 @@ def api_login():
     data = request.get_json(silent=True) or {}
     email = str(data.get("email", "")).strip().lower()
     password = str(data.get("password", ""))
-
     conn = get_db()
     row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
     conn.close()
@@ -585,24 +462,17 @@ def api_logout():
 def api_notifications():
     u = current_user()
     conn = get_db()
-    rows = conn.execute(
-        "SELECT id, title, message, kind, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 25",
-        (u["id"],),
-    ).fetchall()
+    rows = conn.execute("SELECT id, title, message, kind, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 25", (u["id"],)).fetchall()
     conn.close()
     return jsonify({"items": [dict(r) for r in rows]})
 
 
-# ---------------------------------------------------------------------------
-# Routes — Paper Trading Simulator
-# ---------------------------------------------------------------------------
 @app.route("/api/paper/state")
 @login_required
 def api_paper_state():
     u = current_user()
     conn = get_db()
-    now = datetime.utcnow().isoformat()
-    conn.execute("INSERT OR IGNORE INTO paper_portfolios (user_id, updated_at) VALUES (?, ?)", (u["id"], now))
+    conn.execute("INSERT OR IGNORE INTO paper_portfolios (user_id, updated_at) VALUES (?, ?)", (u["id"], datetime.utcnow().isoformat()))
     conn.commit()
     port = dict(conn.execute("SELECT * FROM paper_portfolios WHERE user_id = ?", (u["id"],)).fetchone())
     positions = [dict(r) for r in conn.execute("SELECT * FROM paper_positions WHERE user_id = ?", (u["id"],)).fetchall()]
@@ -631,25 +501,17 @@ def api_paper_order():
     conn = get_db()
     port = dict(conn.execute("SELECT * FROM paper_portfolios WHERE user_id = ?", (u["id"],)).fetchone())
     pos = conn.execute("SELECT * FROM paper_positions WHERE user_id = ? AND symbol = ?", (u["id"], symbol)).fetchone()
-    cash = port["cash_balance"]
-    realized = port["realized_pnl"]
-    wins = port["winning_trades"]
-    pnl = 0.0
+    cash, realized, wins, pnl = port["cash_balance"], port["realized_pnl"], port["winning_trades"], 0.0
 
     if side == "BUY":
         if not pos:
             if value > cash:
-                conn.close()
-                return jsonify({"error": "Insufficient virtual cash."}), 400
+                conn.close(); return jsonify({"error": "Insufficient virtual cash."}), 400
             cash -= value
-            conn.execute(
-                "INSERT INTO paper_positions (user_id, symbol, side, lots, lot_size, quantity, avg_price) VALUES (?, ?, 'LONG', ?, ?, ?, ?)",
-                (u["id"], symbol, lots, lot_size, qty, price),
-            )
+            conn.execute("INSERT INTO paper_positions (user_id, symbol, side, lots, lot_size, quantity, avg_price) VALUES (?, ?, 'LONG', ?, ?, ?, ?)", (u["id"], symbol, lots, lot_size, qty, price))
         elif pos["side"] == "LONG":
             if value > cash:
-                conn.close()
-                return jsonify({"error": "Insufficient virtual cash."}), 400
+                conn.close(); return jsonify({"error": "Insufficient virtual cash."}), 400
             new_qty = pos["quantity"] + qty
             avg = round((pos["avg_price"] * pos["quantity"] + value) / new_qty, 2)
             cash -= value
@@ -657,29 +519,20 @@ def api_paper_order():
         else:
             close_qty = min(qty, pos["quantity"])
             pnl = round((pos["avg_price"] - price) * close_qty, 2)
-            realized += pnl
-            cash += pos["avg_price"] * close_qty + pnl
-            if pnl > 0:
-                wins += 1
+            realized += pnl; cash += pos["avg_price"] * close_qty + pnl
+            if pnl > 0: wins += 1
             rem = pos["quantity"] - close_qty
-            if rem <= 0:
-                conn.execute("DELETE FROM paper_positions WHERE id=?", (pos["id"],))
-            else:
-                conn.execute("UPDATE paper_positions SET lots=?, quantity=? WHERE id=?", (max(1, rem // lot_size), rem, pos["id"]))
+            if rem <= 0: conn.execute("DELETE FROM paper_positions WHERE id=?", (pos["id"],))
+            else: conn.execute("UPDATE paper_positions SET lots=?, quantity=? WHERE id=?", (max(1, rem // lot_size), rem, pos["id"]))
     else:
         if not pos:
             if value > cash:
-                conn.close()
-                return jsonify({"error": "Insufficient virtual cash."}), 400
+                conn.close(); return jsonify({"error": "Insufficient virtual cash."}), 400
             cash -= value
-            conn.execute(
-                "INSERT INTO paper_positions (user_id, symbol, side, lots, lot_size, quantity, avg_price) VALUES (?, ?, 'SHORT', ?, ?, ?, ?)",
-                (u["id"], symbol, lots, lot_size, qty, price),
-            )
+            conn.execute("INSERT INTO paper_positions (user_id, symbol, side, lots, lot_size, quantity, avg_price) VALUES (?, ?, 'SHORT', ?, ?, ?, ?)", (u["id"], symbol, lots, lot_size, qty, price))
         elif pos["side"] == "SHORT":
             if value > cash:
-                conn.close()
-                return jsonify({"error": "Insufficient virtual cash."}), 400
+                conn.close(); return jsonify({"error": "Insufficient virtual cash."}), 400
             new_qty = pos["quantity"] + qty
             avg = round((pos["avg_price"] * pos["quantity"] + value) / new_qty, 2)
             cash -= value
@@ -687,26 +540,15 @@ def api_paper_order():
         else:
             close_qty = min(qty, pos["quantity"])
             pnl = round((price - pos["avg_price"]) * close_qty, 2)
-            realized += pnl
-            cash += pos["avg_price"] * close_qty + pnl
-            if pnl > 0:
-                wins += 1
+            realized += pnl; cash += pos["avg_price"] * close_qty + pnl
+            if pnl > 0: wins += 1
             rem = pos["quantity"] - close_qty
-            if rem <= 0:
-                conn.execute("DELETE FROM paper_positions WHERE id=?", (pos["id"],))
-            else:
-                conn.execute("UPDATE paper_positions SET lots=?, quantity=? WHERE id=?", (max(1, rem // lot_size), rem, pos["id"]))
+            if rem <= 0: conn.execute("DELETE FROM paper_positions WHERE id=?", (pos["id"],))
+            else: conn.execute("UPDATE paper_positions SET lots=?, quantity=? WHERE id=?", (max(1, rem // lot_size), rem, pos["id"]))
 
-    conn.execute(
-        "UPDATE paper_portfolios SET cash_balance=?, realized_pnl=?, total_trades=total_trades+1, winning_trades=?, updated_at=? WHERE user_id=?",
-        (max(0.0, round(cash, 2)), round(realized, 2), wins, now, u["id"]),
-    )
-    conn.execute(
-        "INSERT INTO paper_orders (user_id, symbol, side, lots, quantity, price, pnl, executed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (u["id"], symbol, side, lots, qty, price, pnl, now),
-    )
-    conn.commit()
-    conn.close()
+    conn.execute("UPDATE paper_portfolios SET cash_balance=?, realized_pnl=?, total_trades=total_trades+1, winning_trades=?, updated_at=? WHERE user_id=?", (max(0.0, round(cash, 2)), round(realized, 2), wins, now, u["id"]))
+    conn.execute("INSERT INTO paper_orders (user_id, symbol, side, lots, quantity, price, pnl, executed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (u["id"], symbol, side, lots, qty, price, pnl, now))
+    conn.commit(); conn.close()
     return jsonify({"ok": True, "pnl": pnl})
 
 
@@ -716,38 +558,26 @@ def api_paper_reset():
     u = current_user()
     conn = get_db()
     conn.execute("DELETE FROM paper_positions WHERE user_id = ?", (u["id"],))
-    conn.execute(
-        "UPDATE paper_portfolios SET cash_balance=1000000, realized_pnl=0, total_trades=0, winning_trades=0, updated_at=? WHERE user_id=?",
-        (datetime.utcnow().isoformat(), u["id"]),
-    )
-    conn.commit()
-    conn.close()
+    conn.execute("UPDATE paper_portfolios SET cash_balance=1000000, realized_pnl=0, total_trades=0, winning_trades=0, updated_at=? WHERE user_id=?", (datetime.utcnow().isoformat(), u["id"]))
+    conn.commit(); conn.close()
     return jsonify({"ok": True})
 
 
-# ---------------------------------------------------------------------------
-# Routes — Videos (Free & Paid) + Views/Likes (Owner-only identity privacy)
-# ---------------------------------------------------------------------------
 @app.route("/api/videos")
 def api_videos():
     u = current_user()
     has_paid = bool(u and (u["role"] == "owner" or u["subscription_status"] == "active"))
     conn = get_db()
     rows = conn.execute("SELECT * FROM videos ORDER BY id DESC").fetchall()
-    liked_ids = set()
-    if u:
-        liked_ids = {r["video_id"] for r in conn.execute("SELECT video_id FROM video_likes WHERE user_id=?", (u["id"],)).fetchall()}
+    liked_ids = {r["video_id"] for r in conn.execute("SELECT video_id FROM video_likes WHERE user_id=?", (u["id"],)).fetchall()} if u else set()
     conn.close()
-
     items = []
     for r in rows:
         d = dict(r)
         locked = d["tier"] == "paid" and not has_paid
-        d["locked"] = locked
-        d["liked_by_me"] = d["id"] in liked_ids
+        d["locked"] = locked; d["liked_by_me"] = d["id"] in liked_ids
         d["embed_url"] = youtube_embed_url(d["video_url"]) if not locked else ""
-        if locked:
-            d["video_url"] = ""
+        if locked: d["video_url"] = ""
         items.append(d)
     return jsonify({"videos": items})
 
@@ -758,12 +588,9 @@ def api_video_view(vid: int):
     u = current_user()
     conn = get_db()
     v = conn.execute("SELECT id, tier FROM videos WHERE id = ?", (vid,)).fetchone()
-    if not v:
-        conn.close()
-        abort(404)
+    if not v: conn.close(); abort(404)
     if v["tier"] == "paid" and u["role"] != "owner" and u["subscription_status"] != "active":
-        conn.close()
-        return jsonify({"error": "Subscription required"}), 403
+        conn.close(); return jsonify({"error": "Subscription required"}), 403
     conn.execute("INSERT INTO video_views (video_id, user_id, viewed_at) VALUES (?, ?, ?)", (vid, u["id"], datetime.utcnow().isoformat()))
     conn.execute("UPDATE videos SET views_count = views_count + 1 WHERE id = ?", (vid,))
     conn.commit()
@@ -777,12 +604,9 @@ def api_video_view(vid: int):
 def api_video_like(vid: int):
     u = current_user()
     conn = get_db()
-    v = conn.execute("SELECT id FROM videos WHERE id = ?", (vid,)).fetchone()
-    if not v:
-        conn.close()
-        abort(404)
-    existing = conn.execute("SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?", (vid, u["id"])).fetchone()
-    if existing:
+    if not conn.execute("SELECT id FROM videos WHERE id = ?", (vid,)).fetchone():
+        conn.close(); abort(404)
+    if conn.execute("SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?", (vid, u["id"])).fetchone():
         conn.execute("DELETE FROM video_likes WHERE video_id=? AND user_id=?", (vid, u["id"]))
         conn.execute("UPDATE videos SET likes_count = MAX(0, likes_count - 1) WHERE id = ?", (vid,))
         liked = False
@@ -796,9 +620,6 @@ def api_video_like(vid: int):
     return jsonify({"liked": liked, "likes_count": new_count})
 
 
-# ---------------------------------------------------------------------------
-# Routes — Subscription Payment & WhatsApp Allow / Deny
-# ---------------------------------------------------------------------------
 @app.route("/api/subscribe", methods=["POST"])
 @login_required
 def api_subscribe():
@@ -811,25 +632,15 @@ def api_subscribe():
         return jsonify({"error": "Valid plan, phone number, and UTR (4+ chars) required."}), 400
 
     plan = PLANS[plan_id]
-    req_id = f"sub_{secrets.token_hex(6)}"
-    token = secrets.token_urlsafe(18)
-    now = datetime.utcnow().isoformat()
-
+    req_id, token, now = f"sub_{secrets.token_hex(6)}", secrets.token_urlsafe(18), datetime.utcnow().isoformat()
     conn = get_db()
     conn.execute(
-        """
-        INSERT INTO subscription_requests
-        (id, user_id, user_name, user_email, user_phone, plan_id, plan_name, amount_inr, utr, approval_token, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-        """,
+        "INSERT INTO subscription_requests (id, user_id, user_name, user_email, user_phone, plan_id, plan_name, amount_inr, utr, approval_token, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
         (req_id, u["id"], u["full_name"], u["email"], phone, plan["id"], plan["name"], plan["amount"], utr, token, now, now),
     )
     if u["subscription_status"] != "active":
         conn.execute("UPDATE users SET subscription_status='pending', phone=? WHERE id=?", (phone, u["id"]))
-    conn.execute(
-        "INSERT INTO notifications (user_id, title, message, kind, created_at) VALUES (?, ?, ?, 'info', ?)",
-        (u["id"], "Payment Submitted", f"Your {plan['name']} (Rs.{plan['amount']}) request with UTR {utr} is awaiting approval.", now),
-    )
+    conn.execute("INSERT INTO notifications (user_id, title, message, kind, created_at) VALUES (?, ?, ?, 'info', ?)", (u["id"], "Payment Submitted", f"Your {plan['name']} (Rs.{plan['amount']}) request with UTR {utr} is awaiting approval.", now))
     conn.commit()
     req_row = dict(conn.execute("SELECT * FROM subscription_requests WHERE id=?", (req_id,)).fetchone())
     conn.close()
@@ -839,22 +650,13 @@ def api_subscribe():
     allow_url = f"{APP_URL}/api/approval/{req_id}/allow?token={urllib.parse.quote(token)}"
     deny_url = f"{APP_URL}/api/approval/{req_id}/deny?token={urllib.parse.quote(token)}"
     wa_text = (
-        f"*NEW SUBSCRIPTION PAYMENT*\n"
-        f"Name: {u['full_name']}\n"
-        f"Email: {u['email']}\n"
-        f"Mobile: {phone}\n"
-        f"Plan: {plan['name']} (Rs.{plan['amount']})\n"
-        f"UPI ID: {OWNER_UPI_ID}\n"
-        f"UTR: {utr}\n"
-        f"Request ID: {req_id}\n\n"
-        f"ALLOW:\n{allow_url}\n\n"
-        f"DENY:\n{deny_url}"
+        f"*NEW SUBSCRIPTION PAYMENT*\nName: {u['full_name']}\nEmail: {u['email']}\nMobile: {phone}\n"
+        f"Plan: {plan['name']} (Rs.{plan['amount']})\nUPI ID: {OWNER_UPI_ID}\nUTR: {utr}\nRequest ID: {req_id}\n\n"
+        f"ALLOW:\n{allow_url}\n\nDENY:\n{deny_url}"
     )
-    wa_link = f"https://wa.me/{OWNER_WHATSAPP_INTL}?text={urllib.parse.quote(wa_text)}"
-    return jsonify({"request_id": req_id, "whatsapp_url": wa_link, "allow_url": allow_url, "deny_url": deny_url})
+    return jsonify({"request_id": req_id, "whatsapp_url": f"https://wa.me/{OWNER_WHATSAPP_INTL}?text={urllib.parse.quote(wa_text)}", "allow_url": allow_url, "deny_url": deny_url})
 
 
-# Direct signed Allow/Deny link tapped right from WhatsApp
 @app.route("/api/approval/<req_id>/<decision>")
 def api_whatsapp_signed_approval(req_id: str, decision: str):
     if decision not in ("allow", "deny"):
@@ -877,19 +679,11 @@ def api_whatsapp_signed_approval(req_id: str, decision: str):
     )
 
 
-# ---------------------------------------------------------------------------
-# Routes — Owner-Only Management & Private Viewer/Liker Tracking
-# ---------------------------------------------------------------------------
 @app.route("/api/owner/overview")
 @owner_required
 def api_owner_overview():
     conn = get_db()
-    users = [
-        dict(r)
-        for r in conn.execute(
-            "SELECT id, full_name, email, phone, experience, role, subscription_status, active_plan_name, created_at FROM users ORDER BY id DESC"
-        ).fetchall()
-    ]
+    users = [dict(r) for r in conn.execute("SELECT id, full_name, email, phone, experience, role, subscription_status, active_plan_name, created_at FROM users ORDER BY id DESC").fetchall()]
     reqs = [dict(r) for r in conn.execute("SELECT * FROM subscription_requests ORDER BY created_at DESC").fetchall()]
     videos = [dict(r) for r in conn.execute("SELECT * FROM videos ORDER BY id DESC").fetchall()]
     conn.close()
@@ -915,7 +709,6 @@ def api_owner_upload_video():
     duration = str(request.form.get("duration", "12:00")).strip()[:20]
     video_url = str(request.form.get("video_url", "")).strip()[:600]
     source_type = "youtube"
-
     file = request.files.get("video_file")
     if file and file.filename:
         ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
@@ -927,20 +720,12 @@ def api_owner_upload_video():
         source_type = "upload"
     elif not video_url:
         return jsonify({"error": "Provide a YouTube/MP4 URL or upload a file."}), 400
-
     if not title:
         return jsonify({"error": "Video title is required."}), 400
 
     conn = get_db()
-    conn.execute(
-        """
-        INSERT INTO videos (title, description, tier, category, duration, video_url, source_type, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (title, desc, tier, category, duration, video_url, source_type, datetime.utcnow().isoformat()),
-    )
-    conn.commit()
-    conn.close()
+    conn.execute("INSERT INTO videos (title, description, tier, category, duration, video_url, source_type, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (title, desc, tier, category, duration, video_url, source_type, datetime.utcnow().isoformat()))
+    conn.commit(); conn.close()
     return jsonify({"ok": True})
 
 
@@ -949,8 +734,7 @@ def api_owner_upload_video():
 def api_owner_delete_video(vid: int):
     conn = get_db()
     conn.execute("DELETE FROM videos WHERE id = ?", (vid,))
-    conn.commit()
-    conn.close()
+    conn.commit(); conn.close()
     return jsonify({"ok": True})
 
 
@@ -958,35 +742,12 @@ def api_owner_delete_video(vid: int):
 @owner_required
 def api_owner_engagement(vid: int):
     conn = get_db()
-    viewers = [
-        dict(r)
-        for r in conn.execute(
-            """
-            SELECT u.full_name, u.email, u.phone, vv.viewed_at
-            FROM video_views vv JOIN users u ON u.id = vv.user_id
-            WHERE vv.video_id = ? ORDER BY vv.id DESC LIMIT 200
-            """,
-            (vid,),
-        ).fetchall()
-    ]
-    likers = [
-        dict(r)
-        for r in conn.execute(
-            """
-            SELECT u.full_name, u.email, u.phone, vl.liked_at
-            FROM video_likes vl JOIN users u ON u.id = vl.user_id
-            WHERE vl.video_id = ? ORDER BY vl.liked_at DESC LIMIT 200
-            """,
-            (vid,),
-        ).fetchall()
-    ]
+    viewers = [dict(r) for r in conn.execute("SELECT u.full_name, u.email, u.phone, vv.viewed_at FROM video_views vv JOIN users u ON u.id = vv.user_id WHERE vv.video_id = ? ORDER BY vv.id DESC LIMIT 200", (vid,)).fetchall()]
+    likers = [dict(r) for r in conn.execute("SELECT u.full_name, u.email, u.phone, vl.liked_at FROM video_likes vl JOIN users u ON u.id = vl.user_id WHERE vl.video_id = ? ORDER BY vl.liked_at DESC LIMIT 200", (vid,)).fetchall()]
     conn.close()
     return jsonify({"viewers": viewers, "likers": likers})
 
 
-# ---------------------------------------------------------------------------
-# Embedded High-Built Dark UI (Single-file template)
-# ---------------------------------------------------------------------------
 HTML_TEMPLATE = """<!doctype html>
 <html lang="en">
 <head>
@@ -1008,7 +769,7 @@ HTML_TEMPLATE = """<!doctype html>
   .btn.red{background:rgba(239,68,68,.18);border:1px solid rgba(239,68,68,.4);color:#FCA5A5}
   main{max-width:1240px;margin:0 auto;padding:36px 24px 64px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
-  .grid{display:grid;gap:18px} .g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .grid{display:grid;gap:18px} .g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
   input,select,textarea{width:100%;background:#090B0E;border:1px solid var(--line);color:#fff;padding:10px 12px;border-radius:8px;font-size:14px}
   label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left}
@@ -1018,7 +779,7 @@ HTML_TEMPLATE = """<!doctype html>
   .toast.deny{background:#1F1012;border-color:var(--red)}
   .modal-bg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px}
   .modal{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
-  @media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr} nav{overflow-x:auto}}
+  @media(max-width:900px){.g2,.g4{grid-template-columns:1fr} nav{overflow-x:auto}}
 </style>
 </head>
 <body>
@@ -1034,15 +795,10 @@ HTML_TEMPLATE = """<!doctype html>
     <button class="btn" id="auth-btn" onclick="openAuth()">Login / Sign Up</button>
   </div>
 </header>
-
 <main>
-  <!-- PAPER SIMULATOR -->
   <section id="tab-sim">
     <div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:20px">
-      <div>
-        <div style="color:var(--gold);font-size:12px;margin-bottom:4px">Nifty 50 Practice Terminal</div>
-        <h2>Paper Trading Simulator</h2>
-      </div>
+      <div><div style="color:var(--gold);font-size:12px;margin-bottom:4px">Nifty 50 Practice Terminal</div><h2>Paper Trading Simulator</h2></div>
       <button class="btn sec" onclick="resetPaper()">Reset Rs. 10L Margin</button>
     </div>
     <div class="grid g4" style="margin-bottom:18px">
@@ -1073,8 +829,6 @@ HTML_TEMPLATE = """<!doctype html>
       <table><thead><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Avg Price</th><th>LTP</th><th>P&L</th></tr></thead><tbody id="pos-body"></tbody></table>
     </div>
   </section>
-
-  <!-- VIDEOS -->
   <section id="tab-videos" class="hidden">
     <div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:20px">
       <div><div style="color:var(--em);font-size:12px;margin-bottom:4px">Free & Paid Vault</div><h2>Trading Video Academy</h2></div>
@@ -1086,11 +840,9 @@ HTML_TEMPLATE = """<!doctype html>
     </div>
     <div class="grid g2" id="videos-grid"></div>
   </section>
-
-  <!-- SUBSCRIPTION -->
   <section id="tab-sub" class="hidden">
     <h2 style="margin-bottom:6px">Pay Subscription</h2>
-    <p style="color:var(--muted);font-size:14px;margin-bottom:20px">Scan Sumit Saxena's QR code, enter your UTR, and send structured details to WhatsApp <strong class="mono">{{ whatsapp }}</strong>. Approval pushes live notification without refresh!</p>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:20px">Scan Sumit Saxena's QR code, enter your UTR, and send structured details to WhatsApp <strong class="mono">{{ whatsapp }}</strong>.</p>
     <div class="grid g2">
       <div class="card" style="text-align:center">
         <h3>{{ owner_name }}</h3>
@@ -1108,8 +860,6 @@ HTML_TEMPLATE = """<!doctype html>
       </div>
     </div>
   </section>
-
-  <!-- OWNER DESK -->
   <section id="tab-owner" class="hidden">
     <h2 style="margin-bottom:16px">Owner Desk — Sumit Saxena</h2>
     <div class="card" style="margin-bottom:18px;overflow-x:auto">
@@ -1141,13 +891,10 @@ HTML_TEMPLATE = """<!doctype html>
     </div>
   </section>
 </main>
-
-<!-- Auth Modal -->
 <div class="modal-bg hidden" id="auth-modal">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-      <h3 id="auth-title">Trader Login</h3>
-      <button class="btn sec" onclick="closeAuth()">X</button>
+      <h3 id="auth-title">Trader Login</h3><button class="btn sec" onclick="closeAuth()">X</button>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:14px">
       <button class="btn sec" style="flex:1" onclick="setAuthMode('login')">Login</button>
@@ -1163,8 +910,6 @@ HTML_TEMPLATE = """<!doctype html>
     <p id="a-err" style="color:#FCA5A5;font-size:12px;margin-top:8px"></p>
   </div>
 </div>
-
-<!-- Video Player Modal -->
 <div class="modal-bg hidden" id="player-modal">
   <div class="modal" style="max-width:760px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -1173,39 +918,21 @@ HTML_TEMPLATE = """<!doctype html>
     <div id="p-box"></div>
   </div>
 </div>
-
 <div class="toast hidden" id="toast"><strong id="t-title"></strong><p id="t-msg" style="font-size:13px;margin:6px 0 0"></p></div>
-
 <script>
 const INSTRUMENTS = {{ instruments_json|safe }};
 let me = null, authMode = 'login', es = null, prices = {}, hist = {}, currentVideos = [];
 Object.entries(INSTRUMENTS).forEach(([k,v]) => { prices[k] = v.price; hist[k] = [v.price]; });
 const sel = document.getElementById('sim-sym');
 Object.entries(INSTRUMENTS).forEach(([k,v]) => sel.add(new Option(v.label, k)));
-
 function esc(s){ const d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
-function showTab(t){
-  ['sim','videos','sub','owner'].forEach(x=>{
-    document.getElementById('tab-'+x).classList.toggle('hidden', x!==t);
-    document.getElementById('nav-'+x).classList.toggle('active', x===t);
-  });
-  if(t==='videos') loadVideos('all');
-  if(t==='owner') loadOwner();
-}
-function showToast(title, msg, kind='allow'){
-  const el=document.getElementById('toast');
-  el.className='toast '+(kind==='deny'?'deny':'');
-  document.getElementById('t-title').textContent=title;
-  document.getElementById('t-msg').textContent=msg;
-  setTimeout(()=>el.classList.add('hidden'), 8000);
-}
+function showTab(t){ ['sim','videos','sub','owner'].forEach(x=>{ document.getElementById('tab-'+x).classList.toggle('hidden', x!==t); document.getElementById('nav-'+x).classList.toggle('active', x===t); }); if(t==='videos') loadVideos('all'); if(t==='owner') loadOwner(); }
+function showToast(title, msg, kind='allow'){ const el=document.getElementById('toast'); el.className='toast '+(kind==='deny'?'deny':''); document.getElementById('t-title').textContent=title; document.getElementById('t-msg').textContent=msg; setTimeout(()=>el.classList.add('hidden'), 8000); }
 function connectSSE(){
-  if(es) es.close();
-  if(!me) return;
+  if(es) es.close(); if(!me) return;
   es = new EventSource('/api/stream');
   es.addEventListener('notification', e => {
-    const d = JSON.parse(e.data);
-    showToast(d.title, d.message, d.kind);
+    const d = JSON.parse(e.data); showToast(d.title, d.message, d.kind);
     me.subscription_status = d.subscription_status || me.subscription_status;
     me.active_plan_name = d.active_plan_name || me.active_plan_name;
     document.getElementById('kpi-plan').textContent = me.role==='owner'?'Owner':me.subscription_status==='active'?me.active_plan_name:'Free';
@@ -1219,21 +946,13 @@ async function refreshMe(){
   document.getElementById('kpi-plan').textContent = me ? (me.role==='owner'?'Owner':me.subscription_status==='active'?(me.active_plan_name||'Pro'):me.subscription_status) : 'Guest';
   if(me){ connectSSE(); loadPaper(); }
 }
-function openAuth(){
-  if(me){ fetch('/api/logout',{method:'POST'}).then(()=>{ me=null; if(es) es.close(); refreshMe(); }); return; }
-  document.getElementById('auth-modal').classList.remove('hidden');
-}
+function openAuth(){ if(me){ fetch('/api/logout',{method:'POST'}).then(()=>{ me=null; if(es) es.close(); refreshMe(); }); return; } document.getElementById('auth-modal').classList.remove('hidden'); }
 function closeAuth(){ document.getElementById('auth-modal').classList.add('hidden'); }
-function setAuthMode(m){
-  authMode=m;
-  document.getElementById('auth-title').textContent = m==='login'?'Trader Login':'Create Account';
-  document.getElementById('signup-extra').classList.toggle('hidden', m!=='signup');
-}
+function setAuthMode(m){ authMode=m; document.getElementById('auth-title').textContent = m==='login'?'Trader Login':'Create Account'; document.getElementById('signup-extra').classList.toggle('hidden', m!=='signup'); }
 async function submitAuth(){
   const body = { email:document.getElementById('a-email').value, password:document.getElementById('a-pass').value, full_name:document.getElementById('a-name').value, phone:document.getElementById('a-phone').value };
   const r = await fetch('/api/'+(authMode==='login'?'login':'signup'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
-  const d = await r.json();
-  if(!r.ok){ document.getElementById('a-err').textContent = d.error; return; }
+  const d = await r.json(); if(!r.ok){ document.getElementById('a-err').textContent = d.error; return; }
   closeAuth(); refreshMe();
 }
 function updateChart(){
@@ -1243,31 +962,21 @@ function updateChart(){
   const pts = arr.map((v,i)=> `${(i/(Math.max(1,arr.length-1)))*590+5},${205-((v-mn)/span)*180}`).join(' ');
   document.getElementById('sim-chart').innerHTML = `<polyline fill="none" stroke="#10B981" stroke-width="2.5" points="${pts}" />`;
 }
-setInterval(()=>{
-  Object.entries(INSTRUMENTS).forEach(([k,v])=>{
-    const step = (Math.random()-0.495)*(v.type==='INDEX'?9:3.2);
-    prices[k] = Math.max(10, Number((prices[k]+step).toFixed(2)));
-    hist[k] = [...(hist[k]||[]).slice(-35), prices[k]];
-  });
-  updateChart();
-}, 2000);
+setInterval(()=>{ Object.entries(INSTRUMENTS).forEach(([k,v])=>{ const step = (Math.random()-0.495)*(v.type==='INDEX'?9:3.2); prices[k] = Math.max(10, Number((prices[k]+step).toFixed(2))); hist[k] = [...(hist[k]||[]).slice(-35), prices[k]]; }); updateChart(); }, 2000);
 async function loadPaper(){
   const r = await fetch('/api/paper/state'); if(!r.ok) return; const d = await r.json();
   document.getElementById('kpi-cash').textContent = 'Rs. '+Number(d.portfolio.cash_balance).toLocaleString('en-IN',{minimumFractionDigits:2});
   document.getElementById('kpi-pnl').textContent = 'Rs. '+Number(d.portfolio.realized_pnl).toLocaleString('en-IN',{minimumFractionDigits:2});
   document.getElementById('kpi-trades').textContent = d.portfolio.total_trades;
   document.getElementById('pos-body').innerHTML = d.positions.map(p=>{
-    const ltp = prices[p.symbol]||p.avg_price;
-    const pnl = (p.side==='LONG'?ltp-p.avg_price:p.avg_price-ltp)*p.quantity;
+    const ltp = prices[p.symbol]||p.avg_price; const pnl = (p.side==='LONG'?ltp-p.avg_price:p.avg_price-ltp)*p.quantity;
     return `<tr><td class="mono">${esc(p.symbol)}</td><td>${esc(p.side)}</td><td class="mono">${p.quantity}</td><td class="mono">${p.avg_price.toFixed(2)}</td><td class="mono">${ltp.toFixed(2)}</td><td class="mono" style="color:${pnl>=0?'#10B981':'#EF4444'}">${pnl.toFixed(2)}</td></tr>`;
   }).join('') || '<tr><td colspan="6" style="color:#94A3B8">No open positions</td></tr>';
 }
 async function placeOrder(){
   if(!me){ openAuth(); return; }
   const r = await fetch('/api/paper/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:sel.value,side:document.getElementById('sim-side').value,lots:document.getElementById('sim-lots').value,price:prices[sel.value]})});
-  const d = await r.json();
-  document.getElementById('sim-msg').textContent = r.ok ? 'Order executed! Realized PnL: Rs. '+d.pnl : d.error;
-  loadPaper();
+  const d = await r.json(); document.getElementById('sim-msg').textContent = r.ok ? 'Order executed! Realized PnL: Rs. '+d.pnl : d.error; loadPaper();
 }
 async function resetPaper(){ if(!me) return openAuth(); await fetch('/api/paper/reset',{method:'POST'}); loadPaper(); }
 async function loadVideos(filter){
@@ -1276,8 +985,7 @@ async function loadVideos(filter){
   document.getElementById('videos-grid').innerHTML = currentVideos.map(v => `
     <div class="card">
       <div style="font-size:12px;color:${v.tier==='free'?'#10B981':'#D4A853'};margin-bottom:6px">${v.tier==='free'?'Free of Cost':'Paid Subscription'} · ${esc(v.duration)} · ${v.views_count} views · ${v.likes_count} likes</div>
-      <h3>${esc(v.title)}</h3>
-      <p style="color:#94A3B8;font-size:13px;line-height:1.5">${esc(v.description)}</p>
+      <h3>${esc(v.title)}</h3><p style="color:#94A3B8;font-size:13px;line-height:1.5">${esc(v.description)}</p>
       <div style="display:flex;gap:10px;margin-top:12px">
         <button class="btn ${v.locked?'gold':''}" onclick="watchVideo(${v.id})">${v.locked?'Unlock Subscription':'Watch Lesson'}</button>
         <button class="btn sec" onclick="likeVideo(${v.id})">${v.liked_by_me?'Liked':'Like'} (${v.likes_count})</button>
@@ -1285,20 +993,17 @@ async function loadVideos(filter){
     </div>`).join('');
 }
 async function watchVideo(id){
-  const v = currentVideos.find(x=>x.id===id); if(!v) return;
-  if(v.locked){ showTab('sub'); return; }
+  const v = currentVideos.find(x=>x.id===id); if(!v) return; if(v.locked){ showTab('sub'); return; }
   document.getElementById('p-title').textContent = v.title;
   document.getElementById('p-box').innerHTML = v.embed_url ? `<iframe src="${esc(v.embed_url)}" style="width:100%;height:380px;border:0" allowfullscreen></iframe>` : `<video src="${esc(v.video_url)}" controls autoplay style="width:100%"></video>`;
   document.getElementById('player-modal').classList.remove('hidden');
-  if(me) await fetch('/api/videos/'+id+'/view',{method:'POST'});
-  loadVideos('all');
+  if(me) await fetch('/api/videos/'+id+'/view',{method:'POST'}); loadVideos('all');
 }
 async function likeVideo(id){ if(!me) return openAuth(); await fetch('/api/videos/'+id+'/like',{method:'POST'}); loadVideos('all'); }
 async function submitPayment(){
   if(!me) return openAuth();
   const r = await fetch('/api/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:document.getElementById('sub-plan').value,phone:document.getElementById('sub-phone').value,utr:document.getElementById('sub-utr').value})});
-  const d = await r.json();
-  if(!r.ok) return alert(d.error);
+  const d = await r.json(); if(!r.ok) return showToast('Error', d.error, 'deny');
   document.getElementById('wa-box').innerHTML = `<a class="btn" href="${esc(d.whatsapp_url)}" target="_blank">Open WhatsApp with Allow / Deny Links</a>`;
 }
 async function loadOwner(){
@@ -1307,21 +1012,18 @@ async function loadOwner(){
     <tr><td>${esc(q.user_name)}<br><small style="color:#94A3B8">${esc(q.user_email)}</small></td><td class="mono">${esc(q.user_phone)}</td><td>${esc(q.plan_name)} (Rs.${q.amount_inr})</td><td class="mono">${esc(q.utr)}</td><td>${esc(q.status)}</td>
     <td><button class="btn" onclick="reviewReq('${esc(q.id)}','allow')">Allow</button> <button class="btn red" onclick="reviewReq('${esc(q.id)}','deny')">Deny</button></td></tr>`).join('') || '<tr><td colspan="6">No requests yet</td></tr>';
   document.getElementById('own-users').innerHTML = d.users.map(u=>`<tr><td>${esc(u.full_name)}</td><td>${esc(u.email)}</td><td class="mono">${esc(u.phone)}</td><td>${esc(u.subscription_status)}</td></tr>`).join('');
-  const ev = document.getElementById('eng-vid');
-  ev.innerHTML = d.videos.map(v=>`<option value="${v.id}">${esc(v.title)} (${v.views_count}V/${v.likes_count}L)</option>`).join('');
+  const ev = document.getElementById('eng-vid'); ev.innerHTML = d.videos.map(v=>`<option value="${v.id}">${esc(v.title)} (${v.views_count}V/${v.likes_count}L)</option>`).join('');
   if(d.videos.length) loadEngagement();
 }
 async function reviewReq(id, dec){ await fetch('/api/owner/requests/'+id+'/'+dec,{method:'POST'}); loadOwner(); }
 async function uploadVideo(){
   const fd = new FormData();
-  fd.append('title', document.getElementById('ov-title').value);
-  fd.append('tier', document.getElementById('ov-tier').value);
-  fd.append('duration', document.getElementById('ov-dur').value);
-  fd.append('video_url', document.getElementById('ov-url').value);
+  fd.append('title', document.getElementById('ov-title').value); fd.append('tier', document.getElementById('ov-tier').value);
+  fd.append('duration', document.getElementById('ov-dur').value); fd.append('video_url', document.getElementById('ov-url').value);
   fd.append('description', document.getElementById('ov-desc').value);
   const f = document.getElementById('ov-file').files[0]; if(f) fd.append('video_file', f);
   const r = await fetch('/api/owner/videos',{method:'POST',body:fd}); const d = await r.json();
-  if(!r.ok) return alert(d.error);
+  if(!r.ok) return showToast('Upload failed', d.error, 'deny');
   showToast('Published','Video uploaded to academy.'); loadOwner();
 }
 async function loadEngagement(){
@@ -1339,13 +1041,7 @@ refreshMe(); updateChart();
 
 @app.route("/")
 def index():
-    return render_template_string(
-        HTML_TEMPLATE,
-        owner_name=OWNER_NAME,
-        upi=OWNER_UPI_ID,
-        whatsapp=OWNER_WHATSAPP,
-        instruments_json=json.dumps(INSTRUMENTS),
-    )
+    return render_template_string(HTML_TEMPLATE, owner_name=OWNER_NAME, upi=OWNER_UPI_ID, whatsapp=OWNER_WHATSAPP, instruments_json=json.dumps(INSTRUMENTS))
 
 
 if __name__ == "__main__":
