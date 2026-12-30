@@ -19,6 +19,14 @@ TEXTMEBOT_API_KEY = st.secrets.get("TEXTMEBOT_API_KEY", "")
 
 DB_FILE = "nifty_academy.db"
 
+NAV_ITEMS = [
+    "📊 Market Terminal & Speedometer",
+    "🎬 Video Lessons & Knowledge Hub",
+    "🎮 Paper Trading Simulator",
+    "💎 Upgrade to Pro (QR Scan)",
+    "🛠️ Owner Studio & Login Logs",
+]
+
 
 def get_db():
     return sqlite3.connect(DB_FILE, check_same_thread=False)
@@ -217,7 +225,7 @@ def build_whatsapp_approval_link(username, email, phone, payment_status, utr_ref
 
 
 # ==========================================
-# 1. PAGE CONFIG & DARK UI
+# 1. PAGE CONFIG & CREATIVE DARK UI
 # ==========================================
 st.set_page_config(
     page_title="NIFTY ALPHA ACADEMY | Trading Hub",
@@ -237,6 +245,82 @@ st.markdown(
         [data-testid="stSidebar"] {
             background-color: #0b1120;
             border-right: 1px solid #1e293b;
+        }
+        section[data-testid="stSidebar"] .stRadio > div[role="radiogroup"] {
+            gap: 8px;
+        }
+        section[data-testid="stSidebar"] .stRadio label {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 12px;
+            padding: 11px 14px;
+            margin: 0;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            width: 100%;
+        }
+        section[data-testid="stSidebar"] .stRadio label > div:first-child {
+            display: none;
+        }
+        section[data-testid="stSidebar"] .stRadio label:hover {
+            border-color: rgba(56, 189, 248, 0.55);
+            background: rgba(30, 41, 59, 0.85);
+            transform: translateX(3px);
+        }
+        section[data-testid="stSidebar"] .stRadio label[data-checked="true"],
+        section[data-testid="stSidebar"] .stRadio label:has(input:checked) {
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.20), rgba(15, 23, 42, 0.95));
+            border-color: #38bdf8;
+            box-shadow: inset 3px 0 0 #38bdf8, 0 6px 18px rgba(2, 132, 199, 0.18);
+        }
+        .sidebar-brand {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(245, 158, 11, 0.08));
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+        .sidebar-user {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: 6px;
+        }
+        .pill-owner {
+            display: inline-block;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            color: #090d16;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .pill-pro {
+            display: inline-block;
+            background: linear-gradient(90deg, #38bdf8, #0284c7);
+            color: #041019;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .pill-free {
+            display: inline-block;
+            background: rgba(16, 185, 129, 0.18);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .nav-section-label {
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #64748b;
+            font-weight: 700;
+            margin: 10px 0 8px 2px;
         }
         .pro-card {
             background: rgba(15, 23, 42, 0.85);
@@ -311,6 +395,17 @@ st.session_state.setdefault("role", "student")
 st.session_state.setdefault("is_pro", 0)
 st.session_state.setdefault("waiting_approval", False)
 st.session_state.setdefault("nifty_price", 24350.50)
+st.session_state.setdefault("nav_page", NAV_ITEMS[0])
+
+
+def sync_nav_from_bar():
+    st.session_state.nav_page = st.session_state.top_nav_bar
+    st.session_state.sidebar_nav_radio = st.session_state.top_nav_bar
+
+
+def sync_nav_from_sidebar():
+    st.session_state.nav_page = st.session_state.sidebar_nav_radio
+    st.session_state.top_nav_bar = st.session_state.sidebar_nav_radio
 
 
 @st.fragment(run_every=3)
@@ -478,34 +573,46 @@ def render_speedometer(sentiment_score):
 
 
 # ==========================================
-# 6. SIDEBAR NAVIGATION
+# 6. CREATIVE SIDEBAR & TOP PILL SWITCHER
 # ==========================================
-with st.sidebar:
-    st.markdown(f"### 👤 Welcome, `{st.session_state.username}`")
-    if st.session_state.role == "admin":
-        badge = "👑 OWNER / ADMIN"
-    elif st.session_state.is_pro == 1:
-        badge = "⭐ PRO MEMBER"
-    else:
-        badge = "🌱 FREE LEARNER"
-    st.caption(f"Status: **{badge}**")
+if "sidebar_nav_radio" not in st.session_state:
+    st.session_state.sidebar_nav_radio = st.session_state.nav_page
+if "top_nav_bar" not in st.session_state:
+    st.session_state.top_nav_bar = st.session_state.nav_page
 
-    st.divider()
-    nav = st.radio(
-        "🧭 NAVIGATION",
-        [
-            "📊 Market Terminal & Speedometer",
-            "🎬 Video Lessons & Knowledge Hub",
-            "🎮 Paper Trading Simulator",
-            "💎 Upgrade to Pro (QR Scan)",
-            "🛠️ Owner Studio & Login Logs",
-        ],
+with st.sidebar:
+    if st.session_state.role == "admin":
+        badge_html = '<span class="pill-owner">👑 OWNER / ADMIN</span>'
+    elif st.session_state.is_pro == 1:
+        badge_html = '<span class="pill-pro">⭐ PRO MEMBER</span>'
+    else:
+        badge_html = '<span class="pill-free">🌱 FREE LEARNER</span>'
+
+    st.markdown(
+        f"""
+        <div class="sidebar-brand">
+            <div class="sidebar-user">👤 {st.session_state.username}</div>
+            {badge_html}
+        </div>
+        <div class="nav-section-label">Command Deck</div>
+        """,
+        unsafe_allow_html=True,
     )
 
-    st.divider()
-    st.markdown("### 🌐 Connect With Mentor")
-    st.link_button("📺 YouTube Channel", "https://youtube.com", use_container_width=True)
-    st.link_button("📸 Instagram Reels", "https://instagram.com", use_container_width=True)
+    st.radio(
+        "Command Deck",
+        NAV_ITEMS,
+        key="sidebar_nav_radio",
+        on_change=sync_nav_from_sidebar,
+        label_visibility="collapsed",
+    )
+
+    st.markdown('<div class="nav-section-label">Mentor Channels</div>', unsafe_allow_html=True)
+    c_yt, c_ig = st.columns(2)
+    with c_yt:
+        st.link_button("📺 YouTube", "https://youtube.com", use_container_width=True)
+    with c_ig:
+        st.link_button("📸 Reels", "https://instagram.com", use_container_width=True)
     st.link_button("✈️ Telegram Community", "https://telegram.org", use_container_width=True)
 
     st.divider()
@@ -514,8 +621,17 @@ with st.sidebar:
         st.session_state.waiting_approval = False
         st.rerun()
 
+st.segmented_control(
+    "Workspace Views",
+    NAV_ITEMS,
+    key="top_nav_bar",
+    on_change=sync_nav_from_bar,
+    label_visibility="collapsed",
+)
+nav = st.session_state.nav_page
+
 # ==========================================
-# PAGES
+# 7. PAGES
 # ==========================================
 if nav == "📊 Market Terminal & Speedometer":
     st.markdown("## 📈 Live Nifty 50 Command Center")
