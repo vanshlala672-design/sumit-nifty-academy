@@ -174,6 +174,57 @@ def log_login_attempt(username, status):
     conn.close()
 
 init_db()
+import urllib.request
+
+# ==========================================
+# WHATSAPP-ONLY ADMIN APPROVAL CONFIG
+# ==========================================
+ADMIN_WHATSAPP = "919454590377"      # Your 91 + 10-digit WhatsApp number
+CALLMEBOT_API_KEY = "123456"         # Free key from CallMeBot WhatsApp bot
+ADMIN_SECRET_KEY = "SUMIT_PRO_99"    # Secret key so only your taps work
+APP_BASE_URL = "https://streamlit.app"
+
+# Handle One-Tap Allow / Deny from Your WhatsApp Message
+params = st.query_params
+if "action" in params and "user" in params and params.get("key") == ADMIN_SECRET_KEY:
+    target_user = params["user"]
+    act = params["action"]
+    conn = get_db()
+    c = conn.cursor()
+    if act == "allow":
+        c.execute("UPDATE users SET is_pro = 1 WHERE username = ?", (target_user,))
+        conn.commit()
+        conn.close()
+        st.success(f"✅ APPROVED: Pro Access GRANTED to @{target_user}!")
+        st.stop()
+    elif act == "deny":
+        c.execute("UPDATE users SET is_pro = 0 WHERE username = ?", (target_user,))
+        conn.commit()
+        conn.close()
+        st.error(f"❌ DENIED: Pro Access BLOCKED for @{target_user}.")
+        st.stop()
+
+def send_whatsapp_approval_alert(username, email, phone, payment_status, utr_ref):
+    allow_link = f"{APP_BASE_URL}/?action=allow&user={urllib.parse.quote(username)}&key={ADMIN_SECRET_KEY}"
+    deny_link = f"{APP_BASE_URL}/?action=deny&user={urllib.parse.quote(username)}&key={ADMIN_SECRET_KEY}"
+
+    wa_message = (
+        f"🔔 PRO ACCESS REQUEST\n"
+        f"👤 User: {username}\n"
+        f"📧 Email: {email}\n"
+        f"📱 Phone: {phone}\n"
+        f"💰 Payment: {payment_status}\n"
+        f"🧾 UTR/Ref: {utr_ref}\n\n"
+        f"✅ ALLOW:\n{allow_link}\n\n"
+        f"❌ DENY:\n{deny_link}"
+    )
+
+    try:
+        wa_host = "https://callmebot.com"
+        wa_url = f"{wa_host}?phone={ADMIN_WHATSAPP}&text={urllib.parse.quote(wa_message)}&apikey={CALLMEBOT_API_KEY}"
+        urllib.request.urlopen(wa_url, timeout=8)
+    except Exception:
+        pass
 
 # ==========================================
 # 3. SESSION STATE
@@ -558,8 +609,7 @@ elif nav == "🎮 Paper Trading Simulator":
 # ==========================================
 elif nav == "💎 Upgrade to Pro (QR Scan)":
     st.markdown("## 💎 Unlock Advanced Nifty Pro Mentorship")
-
-    col_qr, col_info = st.columns([1, 1.5])
+    col_qr, col_info = st.columns([1, 1.4])
 
     with col_qr:
         st.markdown('<div class="pro-card" style="text-align:center;">', unsafe_allow_html=True)
@@ -567,33 +617,45 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
         import base64
         with open("sumit_qr.png", "rb") as f:
             b64_qr = base64.b64encode(f.read()).decode()
-        st.markdown(f'<img src="data:image/png;base64,{b64_qr}" width="250" style="border-radius:12px; border:2px solid #38bdf8;"><p style="color:#94a3b8; font-size:13px; margin-top:8px;">Scan with GPay / PhonePe / Paytm • UPI: sumitsaxena1450@okicici</p>', unsafe_allow_html=True)
+        st.markdown(f'<img src="data:image/png;base64,{b64_qr}" width="240" style="border-radius:12px; border:2px solid #38bdf8;"><p style="color:#94a3b8; font-size:13px; margin-top:8px;">UPI: sumitsaxena1450@okicici</p>', unsafe_allow_html=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
     with col_info:
         st.markdown('<div class="pro-card">', unsafe_allow_html=True)
-        st.subheader("What You Get Inside Pro:")
+        st.subheader("Verify & Unlock Pro Membership")
         st.markdown("""
         * ✅ **9:20 AM Gamma Scalping & Expiry Strategies**
         * ✅ **Live Option Chain & Open Interest Trap Decoding**
         * ✅ **Institutional Demand & Supply Zone Templates**
-        * ✅ **Direct Q&A Priority on All Videos**
         """)
         st.divider()
-        st.markdown("#### Already Scanned? Enter Transaction ID to Unlock:")
-        txn_id = st.text_input("Enter 12-Digit UPI Reference / Access Code", placeholder="e.g. PRO2026 or UTR Number")
-        if st.button("🔓 Verify & Unlock Pro Content", type="primary"):
-            if len(txn_id.strip()) >= 4:
-                conn = get_db()
-                c = conn.cursor()
-                c.execute("UPDATE users SET is_pro = 1 WHERE username = ?", (st.session_state.username,))
-                conn.commit()
-                conn.close()
-                st.session_state.is_pro = 1
-                st.balloons()
-                st.success("🎉 Pro Membership Activated! All locked videos are now unlocked.")
-            else:
-                st.error("Please enter a valid UPI Reference ID.")
+
+        if st.session_state.is_pro == 1:
+            st.success("🎉 **Approved!** Your Pro Membership is active.")
+        else:
+            user_phone = st.text_input("Your WhatsApp / Mobile Number", placeholder="e.g. 9876543210")
+            pay_status = st.radio("Payment Status", ["PAID (Completed UPI Scan)", "NOT PAID (Requesting Free/Demo Access)"], horizontal=True)
+            utr_ref = st.text_input("UPI Reference / UTR Number (if paid)", placeholder="e.g. 436512890123")
+
+            if st.button("🔓 Verify & Unlock Pro", type="primary", use_container_width=True):
+                if len(user_phone.strip()) >= 10:
+                    conn = get_db()
+                    c = conn.cursor()
+                    c.execute("SELECT email FROM users WHERE username = ?", (st.session_state.username,))
+                    row = c.fetchone()
+                    u_email = row[0] if row else "N/A"
+                    conn.close()
+
+                    send_whatsapp_approval_alert(
+                        st.session_state.username,
+                        u_email,
+                        user_phone.strip(),
+                        pay_status,
+                        utr_ref.strip() or "None"
+                    )
+                    st.success("✅ **Verification Sent to Admin's WhatsApp!** Once approved, refresh this page to unlock Pro lessons.")
+                else:
+                    st.error("Please enter a valid 10-digit mobile number.")
         st.markdown('</div>', unsafe_allow_html=True)
 
 # ==========================================
