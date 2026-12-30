@@ -8,9 +8,15 @@ import urllib.parse
 from datetime import datetime, timedelta
 
 import plotly.graph_objects as go
-import qrcode
 import requests
 import streamlit as st
+
+try:
+    import qrcode
+    HAS_QRCODE = True
+except ImportError:
+    qrcode = None
+    HAS_QRCODE = False
 
 # ==========================================
 # 0. SECRETS & CONFIGURATION
@@ -279,6 +285,8 @@ def make_csv(headers, rows) -> str:
 
 
 def get_upi_qr_base64(upi_id=UPI_ID, payee_name=PAYEE_NAME, amount=None) -> str:
+    if not HAS_QRCODE:
+        return ""
     upi_url = f"upi://pay?pa={upi_id}&pn={urllib.parse.quote(payee_name)}&cu=INR"
     if amount:
         upi_url += f"&am={amount}"
@@ -1165,17 +1173,21 @@ elif nav == "💎 Upgrade to Pro":
     with col_qr:
         st.markdown('<div class="pro-card" style="text-align:center;">', unsafe_allow_html=True)
         st.subheader("📲 Scan UPI / Payment QR")
+        b64_qr = ""
         try:
             with open("sumit_qr.png", "rb") as f:
                 b64_qr = base64.b64encode(f.read()).decode()
         except FileNotFoundError:
             b64_qr = get_upi_qr_base64(UPI_ID, PAYEE_NAME)
 
-        st.markdown(
-            f'<img src="data:image/png;base64,{b64_qr}" width="240" style="border-radius:12px; border:2px solid #38bdf8;">'
-            f'<p style="color:#94a3b8; font-size:13px; margin-top:8px;">UPI: {UPI_ID}</p>',
-            unsafe_allow_html=True,
-        )
+        if b64_qr:
+            st.markdown(
+                f'<img src="data:image/png;base64,{b64_qr}" width="240" style="border-radius:12px; border:2px solid #38bdf8;">'
+                f'<p style="color:#94a3b8; font-size:13px; margin-top:8px;">UPI: {UPI_ID}</p>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.info(f"UPI ID: **{UPI_ID}** ({PAYEE_NAME})")
         st.markdown("</div>", unsafe_allow_html=True)
 
     with col_info:
@@ -1280,14 +1292,17 @@ elif nav == "🛠️ Owner Studio":
             if r3.button("Approve", key=f"app_{uid}"):
                 c.execute("UPDATE users SET is_pro = 1 WHERE id = ?", (uid,))
                 conn.commit()
+                conn.close()
                 st.rerun()
             if r4.button("Deny", key=f"den_{uid}"):
                 c.execute("UPDATE users SET is_pro = -1 WHERE id = ?", (uid,))
                 conn.commit()
+                conn.close()
                 st.rerun()
             if r5.button("Reset", key=f"rst_{uid}"):
                 c.execute("UPDATE users SET is_pro = 0 WHERE id = ?", (uid,))
                 conn.commit()
+                conn.close()
                 st.rerun()
 
         st.download_button(
@@ -1322,6 +1337,7 @@ elif nav == "🛠️ Owner Studio":
                         ),
                     )
                     conn.commit()
+                    conn.close()
                     st.success("Lesson published!")
                     st.rerun()
                 else:
