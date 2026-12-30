@@ -19,14 +19,14 @@ def notify_owner_on_verify(username, u_email, user_phone, pay_status, utr_ref):
       f"Status: {pay_status}\n"
       f"UTR: {utr_ref if utr_ref else 'N/A'}"
   )
-
-     encoded_msg = urllib.parse.quote(message)
-        endpoint = "https://api." + "textmebot.com" + "/send.php"
-        url = f"{endpoint}?recipient={owner_phone}&apikey={api_key}&text={encoded_msg}"
+	
+			encoded_msg = urllib.parse.quote(message)
+			endpoint = "https://api." + "textmebot.com" + "/send.php"
+      url = f"{endpoint}?recipient={owner_phone}&apikey={api_key}&text={encoded_msg}"
     
-        try:
+      try:
           requests.get(url, timeout=10)
-        except Exception:
+      except Exception:
           pass
 
 # ==========================================
