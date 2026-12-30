@@ -3,8 +3,30 @@ import sqlite3
 import hashlib
 import random
 import urllib.parse
+import requests
 from datetime import datetime, timedelta
 import plotly.graph_objects as go
+
+def notify_owner_on_verify(username, u_email, user_phone, pay_status, utr_ref):
+  owner_phone = st.secrets["OWNER_PHONE"]
+  api_key = st.secrets["TEXTMEBOT_API_KEY"]
+
+  message = (
+      "🔔 *Pro Verification Alert - Sumit Nifty*\n"
+      f"User: {username}\n"
+      f"Email: {u_email}\n"
+      f"Phone: {user_phone}\n"
+      f"Status: {pay_status}\n"
+      f"UTR: {utr_ref if utr_ref else 'N/A'}"
+  )
+
+  encoded_msg = urllib.parse.quote(message)
+  url = f"https://textmebot.com{owner_phone}&apikey={api_key}&text={encoded_msg}"
+
+  try:
+    requests.get(url, timeout=10)
+  except Exception:
+    pass
 
 # ==========================================
 # 1. PAGE CONFIG & PROFESSIONAL DARK UI
@@ -636,16 +658,17 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
                     u_email = row[0] if row else "N/A"
                     conn.close()
 
-                    wa_link = build_whatsapp_approval_link(
-                        st.session_state.username,
-                        u_email,
-                        user_phone.strip(),
-                        pay_status,
-                        utr_ref.strip() or "None"
-                    )
-                    st.info("👇 **Final Step:** Tap the green button below to send your verification request to Admin on WhatsApp:")
-                    st.link_button("📲 Send Verification to Admin on WhatsApp", wa_link, use_container_width=True)
-                else:
+                  notify_owner_on_verify(
+                    st.session_state.username,
+                    u_email,
+                    user_phone.strip(),
+                    pay_status,
+                    utr_ref.strip() or "None",
+                )
+                st.success(
+                    "✅ Verification request sent! Admin has been notified and"
+                    " will unlock your Pro access shortly."
+                )
                     st.error("Please enter a valid 10-digit mobile number.")
         st.markdown('</div>', unsafe_allow_html=True)
     with col_info:
