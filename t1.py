@@ -179,7 +179,7 @@ init_db()
 # ==========================================
 ADMIN_WHATSAPP = "919454590377"          # Your 91 + 10-digit WhatsApp number
 ADMIN_SECRET_KEY = "SUMIT_PRO_99"        # Your custom secret password
-APP_BASE_URL = "https://sumit-nifty.streamlit.app/"
+APP_BASE_URL = "https://sumit-nifty.streamlit.app"
 
 # Handle One-Tap Allow / Deny from Your WhatsApp Message
 params = st.query_params
@@ -657,35 +657,7 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
         * ✅ **Institutional Demand & Supply Zone Templates**
         """)
         st.divider()
-        if st.session_state.is_pro == 1:
-            st.success("🎉 **Approved!** Your Pro Membership is active.")
-        else:
-            user_phone = st.text_input("Your WhatsApp / Mobile Number", placeholder="e.g. 9876543210")
-            pay_status = st.radio("Payment Status", ["PAID (Completed UPI Scan)", "NOT PAID (Requesting Free/Demo Access)"], horizontal=True)
-            utr_ref = st.text_input("UPI Reference / UTR Number (if paid)", placeholder="e.g. 436512890123")
-
-            if st.button("🔓 Verify & Unlock Pro", type="primary", use_container_width=True):
-                if len(user_phone.strip()) >= 10:
-                    conn = get_db()
-                    c = conn.cursor()
-                    c.execute("SELECT email FROM users WHERE username = ?", (st.session_state.username,))
-                    row = c.fetchone()
-                    u_email = row[0] if row else "N/A"
-                    conn.close()
-
-                    wa_link = build_whatsapp_approval_link(
-                        st.session_state.username,
-                        u_email,
-                        user_phone.strip(),
-                        pay_status,
-                        utr_ref.strip() or "None"
-                    )
-                    st.info("👇 **Final Step:** Tap the button below to send your verification request to Admin on WhatsApp:")
-                    st.link_button("📲 Send Verification to Admin on WhatsApp", wa_link, use_container_width=True)
-                else:
-                    st.error("Please enter a valid 10-digit mobile number.")
-        st.markdown('</div>', unsafe_allow_html=True)
-
+        
        # ==========================================
 # PAGE 5: OWNER STUDIO & LOGIN LOGS (ADMIN ONLY)
 # ==========================================
