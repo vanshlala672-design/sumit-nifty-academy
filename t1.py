@@ -18,8 +18,6 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-   st.markdown("""
-<style>
     .stApp {
         background: #060913;
         color: #e2e8f0;
@@ -59,7 +57,6 @@ st.markdown("""
         padding: 15px;
         border-radius: 10px;
     }
-    /* Hide All Streamlit Branding, Deploy Button, Menu & Footer */
     header[data-testid="stHeader"] { background: transparent !important; }
     #MainMenu { visibility: hidden !important; }
     footer { visibility: hidden !important; }
@@ -69,8 +66,7 @@ st.markdown("""
     .viewerBadge_container__1QSob, [data-testid="manage-app-button"] { display: none !important; }
 </style>
 """, unsafe_allow_html=True)
-</style>
-""", unsafe_allow_html=True)
+
 
 # ==========================================
 # 2. SQLITE DATABASE ENGINE (ZERO DLL DEPS)
