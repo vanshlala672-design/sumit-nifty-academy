@@ -658,17 +658,17 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
                     u_email = row[0] if row else "N/A"
                     conn.close()
 
-                  notify_owner_on_verify(
-                    st.session_state.username,
-                    u_email,
-                    user_phone.strip(),
-                    pay_status,
-                    utr_ref.strip() or "None",
-                )
-                st.success(
-                    "✅ Verification request sent! Admin has been notified and"
-                    " will unlock your Pro access shortly."
-                )
+                    notify_owner_on_verify(
+                        st.session_state.username,
+                        u_email,
+                        user_phone.strip(),
+                        pay_status,
+                        utr_ref.strip() or "None",
+                  )
+                  st.success(
+                        "✅ Verification request sent! Admin has been notified and"
+                        " will unlock your Pro access shortly."
+                  )
                     st.error("Please enter a valid 10-digit mobile number.")
         st.markdown('</div>', unsafe_allow_html=True)
     with col_info:
