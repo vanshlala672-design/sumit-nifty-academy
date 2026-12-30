@@ -664,11 +664,11 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
                         user_phone.strip(),
                         pay_status,
                         utr_ref.strip() or "None",
-                  )
-                  st.success(
-                        "✅ Verification request sent! Admin has been notified and"
-                        " will unlock your Pro access shortly."
-                  )
+                    )
+                    st.success(
+                          "✅ Verification request sent! Admin has been notified and"
+                          " will unlock your Pro access shortly."
+                    )
                     st.error("Please enter a valid 10-digit mobile number.")
         st.markdown('</div>', unsafe_allow_html=True)
     with col_info:
