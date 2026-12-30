@@ -21,7 +21,7 @@ def notify_owner_on_verify(username, u_email, user_phone, pay_status, utr_ref):
   )
 
   encoded_msg = urllib.parse.quote(message)
-  url = f"https://textmebot.com{owner_phone}&apikey={api_key}&text={encoded_msg}"
+  url = url = f"https://textmebot.com{owner_phone}&apikey={api_key}&text={encoded_msg}"
 
   try:
     requests.get(url, timeout=10)
