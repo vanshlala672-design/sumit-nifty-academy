@@ -3,6 +3,7 @@ import sqlite3
 import hashlib
 import random
 import urllib.parse
+import time
 import requests
 from datetime import datetime, timedelta
 import plotly.graph_objects as go
@@ -229,6 +230,48 @@ if "action" in params and "user" in params and params.get("key") == ADMIN_SECRET
         conn.close()
         st.error(f"❌ DENIED: Pro Access BLOCKED for @{target_user}.")
         st.stop()
+
+@st.fragment(run_every=2)
+def watch_approval_status():
+  if not st.session_state.get("waiting_approval"):
+    return
+
+  conn = get_db()
+  c = conn.cursor()
+  # Replace 'is_pro' with your exact Pro column name in the users table
+  c.execute(
+      "SELECT is_pro FROM users WHERE username = ?",
+      (st.session_state.username,),
+  )
+  row = c.fetchone()
+  conn.close()
+
+  status_val = row[0] if row else None
+
+  # 1. Instant Reaction when you click APPROVE on your phone
+  if status_val in [1, "1", "pro", "approved", "Pro"]:
+    st.session_state.waiting_approval = False
+    st.session_state.is_pro = True
+    st.balloons()
+    st.toast("🎉 Admin Approved! Pro Unlocked!", icon="✅")
+    st.success("🎉 Approved! Unlocking your Pro Dashboard now...")
+    st.rerun()  # Switches the whole app into Pro mode immediately
+
+  # 2. Instant Reaction when you click DENY on your phone
+  elif status_val in [-1, "denied", "Denied", "blocked", "Blocked"]:
+    st.session_state.waiting_approval = False
+    st.toast("❌ Verification Request Denied by Admin", icon="🚫")
+    st.error(
+        "❌ Your verification request was denied by the Admin. Please contact"
+        " support."
+    )
+
+  # 3. Still waiting (runs silently without reloading the user's page)
+  else:
+    st.info(
+        "⏳ Waiting for Admin verification... Do not close this screen, it"
+        " will react automatically."
+    )
 
 def build_whatsapp_approval_link(username, email, phone, payment_status, utr_ref):
     allow_link = f"{APP_BASE_URL}/?action=allow&user={urllib.parse.quote(username)}&key={ADMIN_SECRET_KEY}"
