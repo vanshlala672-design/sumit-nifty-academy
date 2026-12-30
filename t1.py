@@ -61,7 +61,7 @@ st.markdown("""
     #MainMenu { visibility: hidden !important; }
     footer { visibility: hidden !important; }
     .stDeployButton { display: none !important; }
-    [data-testid="stToolbar"] { display: none !important; }
+   initial_sidebar_state="expanded"
     [data-testid="stDecoration"] { display: none !important; }
     .viewerBadge_container__1QSob, [data-testid="manage-app-button"] { display: none !important; }
 </style>
