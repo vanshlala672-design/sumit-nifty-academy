@@ -174,14 +174,11 @@ def log_login_attempt(username, status):
     conn.close()
 
 init_db()
-import urllib.request
-
 # ==========================================
-# WHATSAPP-ONLY ADMIN APPROVAL CONFIG
+# DIRECT WHATSAPP APPROVAL CONFIG (ZERO API NEEDED)
 # ==========================================
-ADMIN_WHATSAPP = "919454590377"      # Your 91 + 10-digit WhatsApp number
-CALLMEBOT_API_KEY = "123456"         # Free key from CallMeBot WhatsApp bot
-ADMIN_SECRET_KEY = "SUMIT_PRO_99"    # Secret key so only your taps work
+ADMIN_WHATSAPP = "919999999999"          # Your 91 + 10-digit WhatsApp number
+ADMIN_SECRET_KEY = "SUMIT_PRO_99"        # Your custom secret password
 APP_BASE_URL = "https://streamlit.app"
 
 # Handle One-Tap Allow / Deny from Your WhatsApp Message
@@ -204,28 +201,21 @@ if "action" in params and "user" in params and params.get("key") == ADMIN_SECRET
         st.error(f"❌ DENIED: Pro Access BLOCKED for @{target_user}.")
         st.stop()
 
-def send_whatsapp_approval_alert(username, email, phone, payment_status, utr_ref):
+def build_whatsapp_approval_link(username, email, phone, payment_status, utr_ref):
     allow_link = f"{APP_BASE_URL}/?action=allow&user={urllib.parse.quote(username)}&key={ADMIN_SECRET_KEY}"
     deny_link = f"{APP_BASE_URL}/?action=deny&user={urllib.parse.quote(username)}&key={ADMIN_SECRET_KEY}"
 
     wa_message = (
-        f"🔔 PRO ACCESS REQUEST\n"
-        f"👤 User: {username}\n"
-        f"📧 Email: {email}\n"
-        f"📱 Phone: {phone}\n"
-        f"💰 Payment: {payment_status}\n"
-        f"🧾 UTR/Ref: {utr_ref}\n\n"
-        f"✅ ALLOW:\n{allow_link}\n\n"
-        f"❌ DENY:\n{deny_link}"
+        f"🔔 *PRO ACCESS REQUEST*\n"
+        f"👤 *User:* {username}\n"
+        f"📧 *Email:* {email}\n"
+        f"📱 *Phone:* {phone}\n"
+        f"💰 *Status:* {payment_status}\n"
+        f"🧾 *UTR/Ref:* {utr_ref}\n\n"
+        f"✅ *ALLOW:*\n{allow_link}\n\n"
+        f"❌ *DENY:*\n{deny_link}"
     )
-
-    try:
-        wa_host = "https://callmebot.com"
-        wa_url = f"{wa_host}?phone={ADMIN_WHATSAPP}&text={urllib.parse.quote(wa_message)}&apikey={CALLMEBOT_API_KEY}"
-        urllib.request.urlopen(wa_url, timeout=8)
-    except Exception:
-        pass
-
+    return f"https://wa.me{ADMIN_WHATSAPP}?text={urllib.parse.quote(wa_message)}"
 # ==========================================
 # 3. SESSION STATE
 # ==========================================
@@ -620,6 +610,44 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
         st.markdown(f'<img src="data:image/png;base64,{b64_qr}" width="240" style="border-radius:12px; border:2px solid #38bdf8;"><p style="color:#94a3b8; font-size:13px; margin-top:8px;">UPI: sumitsaxena1450@okicici</p>', unsafe_allow_html=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
+    with col_info:
+        st.markdown('<div class="pro-card">', unsafe_allow_html=True)
+        st.subheader("Verify & Unlock Pro Membership")
+        st.markdown("""
+        * ✅ **9:20 AM Gamma Scalping & Expiry Strategies**
+        * ✅ **Live Option Chain & Open Interest Trap Decoding**
+        * ✅ **Institutional Demand & Supply Zone Templates**
+        """)
+        st.divider()
+
+        if st.session_state.is_pro == 1:
+            st.success("🎉 **Approved!** Your Pro Membership is active.")
+        else:
+            user_phone = st.text_input("Your WhatsApp / Mobile Number", placeholder="e.g. 9876543210")
+            pay_status = st.radio("Payment Status", ["PAID (Completed UPI Scan)", "NOT PAID (Requesting Free/Demo Access)"], horizontal=True)
+            utr_ref = st.text_input("UPI Reference / UTR Number (if paid)", placeholder="e.g. 436512890123")
+
+            if st.button("🔓 Verify & Unlock Pro", type="primary", use_container_width=True):
+                if len(user_phone.strip()) >= 10:
+                    conn = get_db()
+                    c = conn.cursor()
+                    c.execute("SELECT email FROM users WHERE username = ?", (st.session_state.username,))
+                    row = c.fetchone()
+                    u_email = row[0] if row else "N/A"
+                    conn.close()
+
+                    wa_link = build_whatsapp_approval_link(
+                        st.session_state.username,
+                        u_email,
+                        user_phone.strip(),
+                        pay_status,
+                        utr_ref.strip() or "None"
+                    )
+                    st.info("👇 **Final Step:** Tap the green button below to send your verification request to Admin on WhatsApp:")
+                    st.link_button("📲 Send Verification to Admin on WhatsApp", wa_link, use_container_width=True)
+                else:
+                    st.error("Please enter a valid 10-digit mobile number.")
+        st.markdown('</div>', unsafe_allow_html=True)
     with col_info:
         st.markdown('<div class="pro-card">', unsafe_allow_html=True)
         st.subheader("Verify & Unlock Pro Membership")
