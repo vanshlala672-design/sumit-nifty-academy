@@ -215,7 +215,7 @@ def build_whatsapp_approval_link(username, email, phone, payment_status, utr_ref
         f"✅ *ALLOW:*\n{allow_link}\n\n"
         f"❌ *DENY:*\n{deny_link}"
     )
-return "https://wa.me" + "/" + ADMIN_WHATSAPP + "?text=" + urllib.parse.quote(wa_message)
+    return "https://wa.me" + "/" + ADMIN_WHATSAPP + "?text=" + urllib.parse.quote(wa_message)
 # ==========================================
 # 3. SESSION STATE
 # ==========================================
