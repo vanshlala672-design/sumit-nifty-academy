@@ -1,5 +1,7 @@
 import base64
+import csv
 import hashlib
+import io
 import random
 import sqlite3
 import urllib.parse
@@ -10,7 +12,7 @@ import requests
 import streamlit as st
 
 # ==========================================
-# 0. SECRETS & APPROVAL CONFIG
+# 0. SECRETS & CONFIGURATION
 # ==========================================
 APP_BASE_URL = "https://sumit-nifty.streamlit.app"
 ADMIN_WHATSAPP = st.secrets.get("OWNER_PHONE", "919454590377")
@@ -20,11 +22,11 @@ TEXTMEBOT_API_KEY = st.secrets.get("TEXTMEBOT_API_KEY", "")
 DB_FILE = "nifty_academy.db"
 
 NAV_ITEMS = [
-    "📊 Market Terminal & Speedometer",
-    "🎬 Video Lessons & Knowledge Hub",
-    "🎮 Paper Trading Simulator",
-    "💎 Upgrade to Pro (QR Scan)",
-    "🛠️ Owner Studio & Login Logs",
+    "📊 Market Terminal",
+    "🎬 Video Hub",
+    "🎮 Paper Trading",
+    "💎 Upgrade to Pro",
+    "🛠️ Owner Studio",
 ]
 
 
@@ -117,7 +119,7 @@ def init_db():
         )
     """)
 
-    # Safe schema migrations for existing SQLite databases
+    # Safe migration for existing databases
     lesson_cols = {row[1] for row in c.execute("PRAGMA table_info(lessons)").fetchall()}
     if "views" not in lesson_cols:
         c.execute("ALTER TABLE lessons ADD COLUMN views INTEGER DEFAULT 0")
@@ -144,37 +146,37 @@ def init_db():
                 "Nifty 50 Basics: How Index Movement Works",
                 "Beginner Basics",
                 "Understand lot sizes, tick values, and how top 50 stocks drive Nifty.",
-                "https://youtube.com",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 "FREE",
-                42,
-                185,
+                0,
+                0,
             ),
             (
                 "Support & Resistance Masterclass on 15-Min TF",
                 "Price Action",
                 "Identify institutional order blocks and avoid retail fakeouts.",
-                "https://youtube.com",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 "FREE",
-                89,
-                312,
+                0,
+                0,
             ),
             (
                 "PRO: 9:20 AM Nifty Option Buying Gamma Scalping",
                 "Pro Options",
                 "Exact entry, stop-loss, and trailing rules for expiry day momentum.",
-                "https://youtube.com",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 "PAID",
-                156,
-                504,
+                0,
+                0,
             ),
             (
                 "PRO: Institutional OI Data & PCR Decoding",
                 "Option Chain",
                 "How to read Open Interest traps and operator positioning live.",
-                "https://youtube.com",
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 "PAID",
-                210,
-                640,
+                0,
+                0,
             ),
         ]
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -205,7 +207,10 @@ def log_login_attempt(username: str, status: str):
 def get_user_record(username: str):
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, username, email, role, is_pro, virtual_balance FROM users WHERE username = ?", (username,))
+    c.execute(
+        "SELECT id, username, email, role, is_pro, virtual_balance FROM users WHERE username = ?",
+        (username,),
+    )
     row = c.fetchone()
     conn.close()
     return row
@@ -234,16 +239,21 @@ def record_lesson_view(lesson_id: int, username: str):
 
 
 def toggle_lesson_like(lesson_id: int, username: str) -> bool:
-    """Returns True if now liked, False if unliked."""
     user_rec = get_user_record(username)
     user_id = user_rec[0] if user_rec else None
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id FROM lesson_likes WHERE lesson_id = ? AND username = ?", (lesson_id, username))
+    c.execute(
+        "SELECT id FROM lesson_likes WHERE lesson_id = ? AND username = ?",
+        (lesson_id, username),
+    )
     existing = c.fetchone()
     if existing:
-        c.execute("DELETE FROM lesson_likes WHERE lesson_id = ? AND username = ?", (lesson_id, username))
+        c.execute(
+            "DELETE FROM lesson_likes WHERE lesson_id = ? AND username = ?",
+            (lesson_id, username),
+        )
         c.execute("UPDATE lessons SET likes = MAX(0, likes - 1) WHERE id = ?", (lesson_id,))
         liked = False
     else:
@@ -256,6 +266,31 @@ def toggle_lesson_like(lesson_id: int, username: str) -> bool:
     conn.commit()
     conn.close()
     return liked
+
+
+def make_csv(headers, rows) -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(headers)
+    writer.writerows(rows)
+    return buf.getvalue()
+
+
+def render_avatar_chips(usernames, bg_style="linear-gradient(135deg,#0ea5e9,#2563eb)", limit=8):
+    if not usernames:
+        return "<span style='color:#64748b;font-size:12px;'>Abhi koi nahi</span>"
+    chips = []
+    for uname in usernames[:limit]:
+        initial = (uname[:1] or "?").upper()
+        chips.append(
+            f"<span class='user-pill'>"
+            f"<span class='avatar-dot' style='background:{bg_style};'>{initial}</span>"
+            f"@{uname}</span>"
+        )
+    extra = len(usernames) - limit
+    if extra > 0:
+        chips.append(f"<span class='user-pill'>+{extra} more</span>")
+    return " ".join(chips)
 
 
 def build_approval_links(username: str):
@@ -312,11 +347,11 @@ def build_whatsapp_approval_link(username, email, phone, payment_status, utr_ref
 
 
 # ==========================================
-# 1. PAGE CONFIG & CREATIVE DARK UI
+# 1. PAGE CONFIG & ULTRA-MODERN GLASS UI
 # ==========================================
 st.set_page_config(
-    page_title="NIFTY ALPHA ACADEMY | Trading Hub",
-    page_icon="📈",
+    page_title="NIFTY ALPHA ACADEMY | Pro Command Hub",
+    page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -326,38 +361,70 @@ st.markdown(
     <style>
         .stApp {
             background:
-                radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.14), transparent 36%),
-                radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.11), transparent 34%),
-                #060913;
+                radial-gradient(circle at 10% 5%, rgba(56, 189, 248, 0.16), transparent 34%),
+                radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.14), transparent 32%),
+                radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.10), transparent 35%),
+                #050811;
             color: #e2e8f0;
-            font-family: 'Inter', sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         }
         [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #0b1120 0%, #070c17 100%);
-            border-right: 1px solid rgba(148, 163, 184, 0.16);
+            background: linear-gradient(180deg, #090f1d 0%, #050912 100%);
+            border-right: 1px solid rgba(56, 189, 248, 0.18);
         }
+
+        /* Live Market Ticker */
+        .ticker-wrap {
+            width: 100%;
+            overflow: hidden;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            border-radius: 999px;
+            padding: 7px 0;
+            margin-bottom: 14px;
+            white-space: nowrap;
+        }
+        .ticker-move {
+            display: inline-block;
+            padding-left: 100%;
+            animation: tickerScroll 26s linear infinite;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+        }
+        @keyframes tickerScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+        .tk-up { color: #34d399; margin-right: 26px; }
+        .tk-dn { color: #f87171; margin-right: 26px; }
+        .tk-neu { color: #38bdf8; margin-right: 26px; }
+
+        /* Hero Banner */
         .hero-banner {
-            background: linear-gradient(125deg, rgba(15, 23, 42, 0.92), rgba(14, 116, 144, 0.22) 60%, rgba(180, 83, 9, 0.16));
-            border: 1px solid rgba(56, 189, 248, 0.28);
-            border-radius: 18px;
-            padding: 20px 24px;
+            background: linear-gradient(125deg, rgba(15, 23, 42, 0.94), rgba(14, 116, 144, 0.26) 58%, rgba(217, 119, 6, 0.20));
+            border: 1px solid rgba(56, 189, 248, 0.34);
+            border-radius: 20px;
+            padding: 22px 26px;
             margin-bottom: 16px;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255,255,255,0.06);
         }
         .hero-title {
-            font-size: 26px;
-            font-weight: 800;
+            font-size: 28px;
+            font-weight: 900;
             letter-spacing: -0.02em;
-            background: linear-gradient(90deg, #f8fafc, #7dd3fc, #fbbf24);
+            background: linear-gradient(90deg, #ffffff 0%, #7dd3fc 50%, #fbbf24 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            margin: 0 0 4px 0;
+            margin: 0 0 6px 0;
         }
         .hero-sub {
-            color: #94a3b8;
+            color: #cbd5e1;
             font-size: 13px;
             margin: 0;
         }
+
+        /* Sidebar Command Pills */
         section[data-testid="stSidebar"] .stRadio > div[role="radiogroup"] {
             gap: 8px;
         }
@@ -368,33 +435,33 @@ st.markdown(
             padding: 11px 14px;
             margin: 0;
             cursor: pointer;
-            transition: all 0.18s ease;
+            transition: all 0.2s ease;
             width: 100%;
         }
         section[data-testid="stSidebar"] .stRadio label > div:first-child {
             display: none;
         }
         section[data-testid="stSidebar"] .stRadio label:hover {
-            border-color: rgba(56, 189, 248, 0.55);
-            background: rgba(30, 41, 59, 0.85);
-            transform: translateX(3px);
+            border-color: rgba(56, 189, 248, 0.65);
+            background: rgba(30, 41, 59, 0.90);
+            transform: translateX(4px);
         }
-        section[data-testid="stSidebar"] .stRadio label[data-checked="true"],
         section[data-testid="stSidebar"] .stRadio label:has(input:checked) {
-            background: linear-gradient(90deg, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.96));
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.98));
             border-color: #38bdf8;
-            box-shadow: inset 3px 0 0 #38bdf8, 0 6px 18px rgba(2, 132, 199, 0.2);
+            box-shadow: inset 4px 0 0 #38bdf8, 0 8px 20px rgba(2, 132, 199, 0.22);
         }
+
         .sidebar-brand {
-            background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(245, 158, 11, 0.10));
-            border: 1px solid rgba(56, 189, 248, 0.30);
-            border-radius: 14px;
-            padding: 14px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(245, 158, 11, 0.12));
+            border: 1px solid rgba(56, 189, 248, 0.34);
+            border-radius: 16px;
+            padding: 16px;
             margin-bottom: 14px;
         }
         .sidebar-user {
-            font-size: 15px;
-            font-weight: 700;
+            font-size: 16px;
+            font-weight: 800;
             color: #f8fafc;
             margin-bottom: 6px;
         }
@@ -404,7 +471,7 @@ st.markdown(
             color: #090d16;
             font-size: 11px;
             font-weight: 800;
-            padding: 3px 9px;
+            padding: 3px 10px;
             border-radius: 999px;
         }
         .pill-pro {
@@ -413,7 +480,7 @@ st.markdown(
             color: #041019;
             font-size: 11px;
             font-weight: 800;
-            padding: 3px 9px;
+            padding: 3px 10px;
             border-radius: 999px;
         }
         .pill-free {
@@ -423,7 +490,7 @@ st.markdown(
             color: #6ee7b7;
             font-size: 11px;
             font-weight: 700;
-            padding: 3px 9px;
+            padding: 3px 10px;
             border-radius: 999px;
         }
         .nav-section-label {
@@ -432,47 +499,94 @@ st.markdown(
             text-transform: uppercase;
             color: #64748b;
             font-weight: 700;
-            margin: 10px 0 8px 2px;
+            margin: 12px 0 8px 2px;
         }
+
+        /* Glass Cards */
         .pro-card {
-            background: rgba(15, 23, 42, 0.86);
-            border: 1px solid rgba(56, 189, 248, 0.24);
-            border-radius: 14px;
-            padding: 20px;
-            margin-bottom: 16px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+            background: linear-gradient(160deg, rgba(15, 23, 42, 0.90), rgba(9, 14, 26, 0.92));
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+        .pro-card:hover {
+            border-color: rgba(56, 189, 248, 0.52);
         }
         .pro-badge {
-            background: linear-gradient(90deg, #f59e0b, #d97706);
-            color: #000000;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            color: #050811;
             font-weight: 800;
-            padding: 3px 10px;
-            border-radius: 20px;
+            padding: 4px 11px;
+            border-radius: 999px;
             font-size: 11px;
         }
         .free-badge {
             background: linear-gradient(90deg, #10b981, #059669);
             color: #ffffff;
             font-weight: 700;
-            padding: 3px 10px;
-            border-radius: 20px;
+            padding: 4px 11px;
+            border-radius: 999px;
             font-size: 11px;
         }
         .stat-chip {
             display: inline-block;
-            background: rgba(30, 41, 59, 0.85);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            color: #cbd5e1;
+            background: rgba(30, 41, 59, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            color: #e2e8f0;
             font-size: 12px;
-            padding: 4px 10px;
+            font-weight: 600;
+            padding: 4px 11px;
             border-radius: 999px;
-            margin-right: 6px;
+            margin: 4px 6px 4px 0;
         }
-        div[data-testid="stMetric"] {
-            background: linear-gradient(160deg, rgba(15, 23, 42, 0.95), rgba(11, 17, 32, 0.95));
-            border: 1px solid rgba(56, 189, 248, 0.2);
-            padding: 15px;
+        .engagement-box {
+            background: rgba(11, 17, 32, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.16);
             border-radius: 12px;
+            padding: 10px 14px;
+            margin: 10px 0;
+        }
+        .eng-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94a3b8;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .user-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 999px;
+            padding: 3px 10px 3px 4px;
+            font-size: 12px;
+            color: #f1f5f9;
+            margin: 2px 5px 2px 0;
+        }
+        .avatar-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 10px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        div[data-testid="stMetric"] {
+            background: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(10, 16, 30, 0.96));
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            padding: 16px;
+            border-radius: 14px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
         }
         header[data-testid="stHeader"] { background: transparent !important; }
         #MainMenu, footer, .stDeployButton, [data-testid="stDecoration"],
@@ -555,7 +669,7 @@ def watch_approval_status():
         st.toast("❌ Verification Request Denied by Admin", icon="🚫")
         st.error("❌ Your verification request was denied by the Admin.")
     else:
-        st.info("⏳ Waiting for Admin verification... This box checks automatically.")
+        st.info("⏳ Admin verification ka intezaar hai... Yeh screen apne aap update hogi.")
 
 
 # ==========================================
@@ -566,9 +680,9 @@ def render_auth_portal():
     with col2:
         st.markdown(
             """
-            <div class='hero-banner' style='text-align:center;'>
+            <div class='hero-banner' style='text-align:center; margin-top:24px;'>
                 <h1 class='hero-title'>⚡ NIFTY ALPHA ACADEMY</h1>
-                <p class='hero-sub'>Institutional Price Action • Live Simulator • Structured Mentorship</p>
+                <p class='hero-sub'>Institutional Price Action • Live Simulator • Smart Video Hub</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -597,7 +711,7 @@ def render_auth_portal():
                         st.rerun()
                     else:
                         log_login_attempt(u_name.strip() or "UNKNOWN", "FAILED")
-                        st.error("Invalid credentials. Try again or create an account.")
+                        st.error("Invalid credentials. Dobara try karein ya naya account banayein.")
             st.caption("Owner Demo Login: `admin` / `admin123`")
 
         with tab_signup:
@@ -608,9 +722,9 @@ def render_auth_portal():
                 conf_pass = st.text_input("Confirm Password", type="password")
                 if st.form_submit_button("Register & Get ₹10,00,000 Paper Capital", use_container_width=True):
                     if len(new_user.strip()) < 3 or len(new_pass) < 4:
-                        st.warning("Username must be 3+ chars and password 4+ chars.")
+                        st.warning("Username kam se kam 3 aur password 4 characters ka rakhein.")
                     elif new_pass != conf_pass:
-                        st.error("Passwords do not match.")
+                        st.error("Passwords match nahi kar rahe.")
                     else:
                         try:
                             conn = get_db()
@@ -629,9 +743,9 @@ def render_auth_portal():
                             )
                             conn.commit()
                             conn.close()
-                            st.success("Account created! Switch to the Login tab to enter.")
+                            st.success("Account ban gaya! Ab Login tab se enter karein.")
                         except sqlite3.IntegrityError:
-                            st.error("Username already taken. Please pick another.")
+                            st.error("Yeh username pehle se liya ja chuka hai. Dusra chunein.")
 
 
 if not st.session_state.logged_in:
@@ -669,7 +783,7 @@ def render_speedometer(sentiment_score):
             mode="gauge+number+delta",
             value=sentiment_score,
             domain={"x": [0, 1], "y": [0, 1]},
-            title={"text": "NIFTY PROFIT / LOSS MOMENTUM METER", "font": {"size": 15, "color": "#e2e8f0"}},
+            title={"text": "NIFTY MOMENTUM METER", "font": {"size": 15, "color": "#e2e8f0"}},
             delta={"reference": 50, "increasing": {"color": "#10b981"}, "decreasing": {"color": "#ef4444"}},
             gauge={
                 "axis": {"range": [0, 100], "tickwidth": 1, "tickcolor": "#94a3b8"},
@@ -696,7 +810,7 @@ def render_speedometer(sentiment_score):
 
 
 # ==========================================
-# 6. CREATIVE SIDEBAR & TOP PILL SWITCHER
+# 6. CREATIVE SIDEBAR, TICKER & TOP SWITCHER
 # ==========================================
 if "sidebar_nav_radio" not in st.session_state:
     st.session_state.sidebar_nav_radio = st.session_state.nav_page
@@ -744,11 +858,28 @@ with st.sidebar:
         st.session_state.waiting_approval = False
         st.rerun()
 
+# Moving Live Ticker
+st.markdown(
+    f"""
+    <div class="ticker-wrap">
+        <div class="ticker-move">
+            <span class="tk-up">▲ NIFTY 50: ₹{st.session_state.nifty_price:,.2f} (+0.59%)</span>
+            <span class="tk-up">▲ BANKNIFTY: 52,180.40 (+0.74%)</span>
+            <span class="tk-up">▲ FINNIFTY: 23,890.15 (+0.42%)</span>
+            <span class="tk-dn">▼ INDIA VIX: 13.45 (-4.12%)</span>
+            <span class="tk-neu">● PCR: 1.18 (Bullish Bias)</span>
+            <span class="tk-up">⚡ NIFTY ALPHA ACADEMY LIVE HUB</span>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.markdown(
     f"""
     <div class="hero-banner">
-        <h1 class="hero-title">NIFTY ALPHA ACADEMY</h1>
-        <p class="hero-sub">Active Workspace: <strong>{st.session_state.nav_page}</strong> • Operator-grade Price Action & Mentorship</p>
+        <h1 class="hero-title">⚡ NIFTY ALPHA ACADEMY</h1>
+        <p class="hero-sub">Active Workspace: <strong>{st.session_state.nav_page}</strong> • Advanced Trading Hub & Live Engagement Tracker</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -766,7 +897,7 @@ nav = st.session_state.nav_page
 # ==========================================
 # 7. PAGES
 # ==========================================
-if nav == "📊 Market Terminal & Speedometer":
+if nav == "📊 Market Terminal":
     st.markdown("## 📈 Live Nifty 50 Command Center")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("NIFTY 50 SPOT", f"₹{st.session_state.nifty_price:,.2f}", "+142.80 (+0.59%)")
@@ -807,31 +938,41 @@ if nav == "📊 Market Terminal & Speedometer":
         sentiment = st.slider("Simulate Market Momentum Score", 0, 100, 74)
         st.plotly_chart(render_speedometer(sentiment), use_container_width=True)
         if sentiment >= 65:
-            st.success("🟢 **PROFIT ZONE:** Buyers in control. Look for bullish breakouts above VWAP.")
+            st.success("🟢 **PROFIT ZONE:** Buyers control mein hain. VWAP ke upar bullish breakout dekhein.")
         elif sentiment >= 35:
-            st.warning("🟡 **NEUTRAL ZONE:** Sideways consolidation. Avoid overtrading.")
+            st.warning("🟡 **NEUTRAL ZONE:** Sideways market. Overtrading avoid karein.")
         else:
-            st.error("🔴 **LOSS / DANGER ZONE:** Heavy selling pressure. Protect capital.")
+            st.error("🔴 **LOSS / DANGER ZONE:** Heavy selling pressure. Capital bachayein.")
 
-elif nav == "🎬 Video Lessons & Knowledge Hub":
-    st.markdown("## 🎓 Nifty Trading Video Library & Lessons")
+elif nav == "🎬 Video Hub":
+    st.markdown("## 🎓 Video Lessons & Live Viewer/Liker Hub")
     s_col1, s_col2 = st.columns([2, 1])
     search_q = s_col1.text_input("🔍 Search lessons, strategies, or keywords...")
     tier_filter = s_col2.selectbox("Filter Access Level", ["All Lessons", "FREE Only", "PRO (Paid) Only"])
 
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, title, category, description, video_url, tier, likes, COALESCE(views, 0), created_at FROM lessons ORDER BY id DESC")
-    rows = c.fetchall()
-    liked_ids = {
-        r[0]
-        for r in c.execute(
-            "SELECT lesson_id FROM lesson_likes WHERE username = ?", (st.session_state.username,)
-        ).fetchall()
-    }
+    lessons_rows = c.execute(
+        "SELECT id, title, category, description, video_url, tier, likes, COALESCE(views, 0), created_at FROM lessons ORDER BY id DESC"
+    ).fetchall()
+    all_likes_rows = c.execute(
+        "SELECT lesson_id, user_id, username, liked_at FROM lesson_likes ORDER BY id DESC"
+    ).fetchall()
+    all_views_rows = c.execute(
+        "SELECT lesson_id, user_id, username, view_count, last_viewed_at FROM lesson_views ORDER BY last_viewed_at DESC"
+    ).fetchall()
     conn.close()
 
-    for l_id, l_title, l_cat, l_desc, l_url, l_tier, l_likes, l_views, l_created in rows:
+    # Group likes & views by lesson_id
+    likes_by_lesson = {}
+    for lid, uid, uname, liked_at in all_likes_rows:
+        likes_by_lesson.setdefault(lid, []).append((uid, uname, liked_at))
+
+    views_by_lesson = {}
+    for lid, uid, uname, vcnt, last_v in all_views_rows:
+        views_by_lesson.setdefault(lid, []).append((uid, uname, vcnt, last_v))
+
+    for l_id, l_title, l_cat, l_desc, l_url, l_tier, l_likes, l_views, l_created in lessons_rows:
         if search_q and search_q.lower() not in f"{l_title} {l_desc}".lower():
             continue
         if tier_filter == "FREE Only" and l_tier != "FREE":
@@ -839,35 +980,47 @@ elif nav == "🎬 Video Lessons & Knowledge Hub":
         if tier_filter == "PRO (Paid) Only" and l_tier != "PAID":
             continue
 
+        lesson_likers = likes_by_lesson.get(l_id, [])
+        lesson_viewers = views_by_lesson.get(l_id, [])
+        liked_usernames = [u[1] for u in lesson_likers]
+        viewer_usernames = [u[1] for u in lesson_viewers]
+        is_liked = st.session_state.username in liked_usernames
+
         st.markdown('<div class="pro-card">', unsafe_allow_html=True)
-        badge_html = '<span class="free-badge">FREE LESSON</span>' if l_tier == "FREE" else '<span class="pro-badge">🔒 PRO EXCLUSIVE</span>'
+        badge_html = (
+            '<span class="free-badge">FREE LESSON</span>'
+            if l_tier == "FREE"
+            else '<span class="pro-badge">🔒 PRO EXCLUSIVE</span>'
+        )
         st.markdown(f"### {l_title} &nbsp; {badge_html}", unsafe_allow_html=True)
         st.markdown(
             f'<span class="stat-chip">📁 {l_cat}</span>'
-            f'<span class="stat-chip">👁️ {l_views} views</span>'
-            f'<span class="stat-chip">👍 {l_likes} likes</span>'
+            f'<span class="stat-chip">👁️ {max(l_views, len(lesson_viewers))} views</span>'
+            f'<span class="stat-chip">👍 {max(l_likes, len(lesson_likers))} likes</span>'
             f'<span class="stat-chip">🗓️ {l_created}</span>',
             unsafe_allow_html=True,
         )
-        st.write("")
         st.write(l_desc)
 
-        has_access = (l_tier == "FREE") or (st.session_state.is_pro == 1) or (st.session_state.role == "admin")
+        has_access = (
+            (l_tier == "FREE")
+            or (st.session_state.is_pro == 1)
+            or (st.session_state.role == "admin")
+        )
         if has_access:
             if l_id not in st.session_state.unlocked_videos:
-                if st.button(f"▶️ Watch Lesson & Log View", key=f"watch_{l_id}", type="primary"):
+                if st.button("▶️ Watch Lesson (Track View)", key=f"watch_{l_id}", type="primary"):
                     record_lesson_view(l_id, st.session_state.username)
                     st.session_state.unlocked_videos.add(l_id)
                     st.rerun()
             else:
                 st.video(l_url)
         else:
-            st.warning("🔒 **Advanced Strategy Locked:** Reserved for Pro Members.")
+            st.warning("🔒 **Advanced Strategy Locked:** Yeh video sirf Pro Members ke liye hai.")
 
-        is_liked = l_id in liked_ids
-        like_label = f"💙 Liked ({l_likes})" if is_liked else f"👍 Like ({l_likes})"
-
-        b1, b2, _ = st.columns([1.2, 1, 4])
+        # Direct Action Row
+        b1, b2, _ = st.columns([1.3, 1, 4])
+        like_label = f"💙 Liked ({len(lesson_likers)})" if is_liked else f"👍 Like ({len(lesson_likers)})"
         if b1.button(like_label, key=f"like_{l_id}"):
             toggle_lesson_like(l_id, st.session_state.username)
             st.rerun()
@@ -875,15 +1028,52 @@ elif nav == "🎬 Video Lessons & Knowledge Hub":
         with b2.popover("🔗 Share"):
             st.code(l_url, language="text")
 
+        # Direct WHO LIKED & WHO VIEWED Avatar Preview right on the card!
+        st.markdown(
+            f"""
+            <div class="engagement-box">
+                <div class="eng-title">💙 Kisne Like Kiya ({len(lesson_likers)})</div>
+                {render_avatar_chips(liked_usernames, "linear-gradient(135deg,#0ea5e9,#6366f1)")}
+                <div class="eng-title" style="margin-top:10px;">👁️ Kisne View Kiya ({len(lesson_viewers)})</div>
+                {render_avatar_chips(viewer_usernames, "linear-gradient(135deg,#10b981,#0d9488)")}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # Full Detailed Expander (Admin gets full ID + Timestamp table)
+        with st.expander(f"📋 Poori Like & View List dekhein ({len(lesson_likers)} Likes • {len(lesson_viewers)} Viewers)"):
+            col_lk, col_vw = st.columns(2)
+            with col_lk:
+                st.markdown("**💙 Liked By:**")
+                if lesson_likers:
+                    md_lk = "| User ID | Username | Time |\n| :--- | :--- | :--- |\n"
+                    for uid, uname, liked_at in lesson_likers:
+                        md_lk += f"| `{uid or '-'}` | **@{uname}** | {liked_at} |\n"
+                    st.markdown(md_lk)
+                else:
+                    st.caption("Abhi tak koi like nahi.")
+            with col_vw:
+                st.markdown("**👁️ Viewed By:**")
+                if lesson_viewers:
+                    md_vw = "| User ID | Username | Views | Last Seen |\n| :--- | :--- | :--- | :--- |\n"
+                    for uid, uname, vcnt, last_v in lesson_viewers:
+                        md_vw += f"| `{uid or '-'}` | **@{uname}** | {vcnt}x | {last_v} |\n"
+                    st.markdown(md_vw)
+                else:
+                    st.caption("Abhi tak koi view log nahi.")
+
         with st.expander("💬 Student Discussions & Comments"):
             conn = get_db()
             c = conn.cursor()
-            c.execute("SELECT username, comment_text, created_at FROM comments WHERE lesson_id = ? ORDER BY id DESC", (l_id,))
-            comments = c.fetchall()
+            comments = c.execute(
+                "SELECT username, comment_text, created_at FROM comments WHERE lesson_id = ? ORDER BY id DESC",
+                (l_id,),
+            ).fetchall()
             conn.close()
             for c_user, c_text, c_time in comments:
                 st.markdown(f"**@{c_user}** *({c_time})*: {c_text}")
-            new_comment = st.text_input("Add a comment or question...", key=f"c_in_{l_id}")
+            new_comment = st.text_input("Comment ya sawal likhein...", key=f"c_in_{l_id}")
             if st.button("Post Comment", key=f"c_btn_{l_id}") and new_comment.strip():
                 conn = get_db()
                 c = conn.cursor()
@@ -896,12 +1086,11 @@ elif nav == "🎬 Video Lessons & Knowledge Hub":
                 st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
 
-elif nav == "🎮 Paper Trading Simulator":
+elif nav == "🎮 Paper Trading":
     st.markdown("## 🎮 Risk-Free Nifty 50 Paper Trading Desk")
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT virtual_balance FROM users WHERE username = ?", (st.session_state.username,))
-    res = c.fetchone()
+    res = c.execute("SELECT virtual_balance FROM users WHERE username = ?", (st.session_state.username,)).fetchone()
     balance = res[0] if res else 1000000.0
     conn.close()
 
@@ -938,12 +1127,14 @@ elif nav == "🎮 Paper Trading Simulator":
     st.subheader("📋 Active Paper Positions")
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, symbol, side, qty, entry_price FROM paper_trades WHERE username = ? AND status = 'OPEN'", (st.session_state.username,))
-    open_trades = c.fetchall()
+    open_trades = c.execute(
+        "SELECT id, symbol, side, qty, entry_price FROM paper_trades WHERE username = ? AND status = 'OPEN'",
+        (st.session_state.username,),
+    ).fetchall()
     conn.close()
 
     if not open_trades:
-        st.info("No open positions. Place a paper trade above to practice!")
+        st.info("Abhi koi open position nahi hai. Upar se practice trade lagayein!")
     else:
         for t_id, t_sym, t_side, t_qty, t_entry in open_trades:
             diff = st.session_state.nifty_price - t_entry
@@ -964,7 +1155,7 @@ elif nav == "🎮 Paper Trading Simulator":
                 conn.close()
                 st.rerun()
 
-elif nav == "💎 Upgrade to Pro (QR Scan)":
+elif nav == "💎 Upgrade to Pro":
     st.markdown("## 💎 Unlock Advanced Nifty Pro Mentorship")
     col_qr, col_info = st.columns([1, 1.4])
 
@@ -980,7 +1171,7 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
                 unsafe_allow_html=True,
             )
         except FileNotFoundError:
-            st.warning("QR image (`sumit_qr.png`) not found. Pay via UPI: `sumitsaxena1450@okicici`.")
+            st.warning("QR image (`sumit_qr.png`) nahi mili. UPI ID: `sumitsaxena1450@okicici`.")
         st.markdown("</div>", unsafe_allow_html=True)
 
     with col_info:
@@ -996,7 +1187,7 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
         st.divider()
 
         if st.session_state.is_pro == 1:
-            st.success("🎉 **Approved!** Your Pro Membership is active.")
+            st.success("🎉 **Approved!** Aapki Pro Membership active hai.")
         else:
             user_phone = st.text_input("Your WhatsApp / Mobile Number", placeholder="e.g. 9876543210")
             pay_status = st.radio(
@@ -1010,173 +1201,5 @@ elif nav == "💎 Upgrade to Pro (QR Scan)":
                 if len(user_phone.strip()) >= 10:
                     conn = get_db()
                     c = conn.cursor()
-                    c.execute("SELECT email FROM users WHERE username = ?", (st.session_state.username,))
-                    row = c.fetchone()
+                    row = c.execute("SELECT email FROM users WHERE username = ?", (st.session_state.username,)).fetchone()
                     u_email = row[0] if row else "N/A"
-                    conn.close()
-
-                    sent_api = notify_owner_on_verify(
-                        st.session_state.username,
-                        u_email,
-                        user_phone.strip(),
-                        pay_status,
-                        utr_ref.strip() or "None",
-                    )
-                    wa_url = build_whatsapp_approval_link(
-                        st.session_state.username,
-                        u_email,
-                        user_phone.strip(),
-                        pay_status,
-                        utr_ref.strip() or "None",
-                    )
-                    st.session_state.waiting_approval = True
-                    if sent_api:
-                        st.success("✅ Verification request sent via API! Waiting for Admin approval.")
-                    else:
-                        st.info("API key not configured—use the WhatsApp fallback link below to notify Admin.")
-                    st.link_button("📲 Open WhatsApp Approval Link", wa_url, use_container_width=True)
-                else:
-                    st.error("Please enter a valid 10-digit mobile number.")
-
-            watch_approval_status()
-        st.markdown("</div>", unsafe_allow_html=True)
-
-elif nav == "🛠️ Owner Studio & Login Logs":
-    st.markdown("## 🛠️ Owner Command Studio & Database Analytics")
-    if st.session_state.role != "admin":
-        st.error("⛔ **Access Denied:** Only the Website Owner (`admin`) can upload lessons, inspect video engagement, and view user login databases.")
-        st.stop()
-
-    tab_upload, tab_video_stats, tab_logs = st.tabs(
-        ["📤 Upload New Video Lesson", "📹 Video Views & Likes (Admin Only)", "📊 User Login Entry Database"]
-    )
-
-    with tab_upload:
-        with st.form("upload_lesson_form"):
-            l_title = st.text_input("Lesson Title")
-            l_cat = st.selectbox("Category", ["Beginner Basics", "Price Action", "Pro Options", "Option Chain", "Risk Management"])
-            l_tier = st.radio("Access Partition", ["FREE", "PAID"], horizontal=True)
-            l_url = st.text_input("Video URL (YouTube / Vimeo / Hosted MP4 Link)")
-            l_desc = st.text_area("Lesson Summary & Key Takeaways")
-            if st.form_submit_button("🚀 Publish Lesson Live", type="primary"):
-                if l_title.strip() and l_url.strip():
-                    conn = get_db()
-                    c = conn.cursor()
-                    c.execute(
-                        """
-                        INSERT INTO lessons (title, category, description, video_url, tier, likes, views, created_at)
-                        VALUES (?, ?, ?, ?, ?, 0, 0, ?)
-                        """,
-                        (l_title.strip(), l_cat, l_desc.strip(), l_url.strip(), l_tier, datetime.now().strftime("%Y-%m-%d %H:%M")),
-                    )
-                    conn.commit()
-                    conn.close()
-                    st.success(f"Published '{l_title}' under {l_tier} tier!")
-                else:
-                    st.warning("Please fill in at least the Title and Video URL.")
-
-    with tab_video_stats:
-        conn = get_db()
-        c = conn.cursor()
-        lessons_stats = c.execute(
-            "SELECT id, title, tier, COALESCE(views, 0), COALESCE(likes, 0) FROM lessons ORDER BY id DESC"
-        ).fetchall()
-        like_rows = c.execute(
-            """
-            SELECT ll.lesson_id, l.title, ll.user_id, ll.username, ll.liked_at
-            FROM lesson_likes ll
-            JOIN lessons l ON l.id = ll.lesson_id
-            ORDER BY ll.id DESC
-            """
-        ).fetchall()
-        view_rows = c.execute(
-            """
-            SELECT lv.lesson_id, l.title, lv.user_id, lv.username, lv.view_count, lv.last_viewed_at
-            FROM lesson_views lv
-            JOIN lessons l ON l.id = lv.lesson_id
-            ORDER BY lv.last_viewed_at DESC
-            """
-        ).fetchall()
-        conn.close()
-
-        total_views = sum(r[3] for r in lessons_stats)
-        total_likes = sum(r[4] for r in lessons_stats)
-        v1, v2, v3 = st.columns(3)
-        v1.metric("Total Uploaded Videos", len(lessons_stats))
-        v2.metric("Total Video Views", total_views)
-        v3.metric("Total Recorded Likes", total_likes)
-
-        st.subheader("📈 Views & Likes per Video")
-        if lessons_stats:
-            md_lessons = "| Video ID | Title | Tier | Total Views | Total Likes |\n| :--- | :--- | :--- | :--- | :--- |\n"
-            for lid, title, tier, views, likes in lessons_stats:
-                md_lessons += f"| {lid} | {title} | {tier} | **{views}** | **{likes}** |\n"
-            st.markdown(md_lessons)
-
-            video_options = {f"#{lid} — {title}": lid for lid, title, _, _, _ in lessons_stats}
-            selected_label = st.selectbox("Inspect per-user likes & views for a specific video", list(video_options.keys()))
-            selected_lid = video_options[selected_label]
-
-            col_l, col_v = st.columns(2)
-            with col_l:
-                st.markdown("#### 💙 Users Who Liked (with ID & Username)")
-                filtered_likes = [r for r in like_rows if r[0] == selected_lid]
-                if filtered_likes:
-                    md_l = "| User ID | Username | Liked At |\n| :--- | :--- | :--- |\n"
-                    for _, _, uid, uname, liked_at in filtered_likes:
-                        uid_disp = uid if uid is not None else "—"
-                        md_l += f"| {uid_disp} | `@{uname}` | {liked_at} |\n"
-                    st.markdown(md_l)
-                else:
-                    st.info("No individual user likes recorded for this video yet.")
-
-            with col_v:
-                st.markdown("#### 👁️ Viewer Log (with ID & Username)")
-                filtered_views = [r for r in view_rows if r[0] == selected_lid]
-                if filtered_views:
-                    md_v = "| User ID | Username | Views | Last Viewed |\n| :--- | :--- | :--- | :--- |\n"
-                    for _, _, uid, uname, vcnt, last_v in filtered_views:
-                        uid_disp = uid if uid is not None else "—"
-                        md_v += f"| {uid_disp} | `@{uname}` | {vcnt} | {last_v} |\n"
-                    st.markdown(md_v)
-                else:
-                    st.info("No per-user view logs recorded for this video yet.")
-        else:
-            st.info("No videos uploaded yet.")
-
-    with tab_logs:
-        conn = get_db()
-        c = conn.cursor()
-        total_users = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        total_logins = c.execute("SELECT COUNT(*) FROM login_logs WHERE status='SUCCESS'").fetchone()[0]
-        pro_count = c.execute("SELECT COUNT(*) FROM users WHERE is_pro=1").fetchone()[0]
-        logs_data = c.execute("SELECT id, username, login_time, status FROM login_logs ORDER BY id DESC").fetchall()
-        users_data = c.execute("SELECT id, username, email, role, is_pro, created_at FROM users").fetchall()
-        conn.close()
-
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Total Registered Students", total_users)
-        m2.metric("Total Successful Login Entries", total_logins)
-        m3.metric("Pro Members", pro_count)
-
-        st.subheader("📜 Live Login Entry Audit Trail")
-        if logs_data:
-            md_logs = "| Entry ID | Username | Login Timestamp | Status |\n| :--- | :--- | :--- | :--- |\n"
-            for r in logs_data:
-                md_logs += f"| {r[0]} | `{r[1]}` | {r[2]} | **{r[3]}** |\n"
-            st.markdown(md_logs)
-        else:
-            st.info("No login logs recorded yet.")
-
-        st.subheader("👥 Registered Users Database")
-        if users_data:
-            md_users = "| ID | Username | Email | Role | Pro Member | Joined |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n"
-            for r in users_data:
-                pro_txt = "⭐ Yes" if r[4] == 1 else ("❌ Denied" if r[4] == -1 else "No")
-                md_users += f"| {r[0]} | `{r[1]}` | {r[2]} | {r[3]} | {pro_txt} | {r[5]} |\n"
-            st.markdown(md_users)
-        else:
-            st.info("No registered users found.")
-
-st.divider()
-st.caption("⚠️ **SEBI Educational Disclaimer:** Educational purposes only; not SEBI-registered investment advice.")
