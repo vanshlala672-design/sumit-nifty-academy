@@ -8,6 +8,7 @@ import urllib.parse
 from datetime import datetime, timedelta
 
 import plotly.graph_objects as go
+import qrcode
 import requests
 import streamlit as st
 
@@ -18,6 +19,8 @@ APP_BASE_URL = "https://sumit-nifty.streamlit.app"
 ADMIN_WHATSAPP = st.secrets.get("OWNER_PHONE", "919454590377")
 ADMIN_SECRET_KEY = st.secrets.get("ADMIN_SECRET", "SUMIT_PRO_99")
 TEXTMEBOT_API_KEY = st.secrets.get("TEXTMEBOT_API_KEY", "")
+UPI_ID = "sumitsaxena1450@okicici"
+PAYEE_NAME = "Sumit Saxena"
 
 DB_FILE = "nifty_academy.db"
 
@@ -119,7 +122,6 @@ def init_db():
         )
     """)
 
-    # Safe migration for existing databases
     lesson_cols = {row[1] for row in c.execute("PRAGMA table_info(lessons)").fetchall()}
     if "views" not in lesson_cols:
         c.execute("ALTER TABLE lessons ADD COLUMN views INTEGER DEFAULT 0")
@@ -276,9 +278,19 @@ def make_csv(headers, rows) -> str:
     return buf.getvalue()
 
 
+def get_upi_qr_base64(upi_id=UPI_ID, payee_name=PAYEE_NAME, amount=None) -> str:
+    upi_url = f"upi://pay?pa={upi_id}&pn={urllib.parse.quote(payee_name)}&cu=INR"
+    if amount:
+        upi_url += f"&am={amount}"
+    qr = qrcode.make(upi_url)
+    buf = io.BytesIO()
+    qr.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
 def render_avatar_chips(usernames, bg_style="linear-gradient(135deg,#0ea5e9,#2563eb)", limit=8):
     if not usernames:
-        return "<span style='color:#64748b;font-size:12px;'>Abhi koi nahi</span>"
+        return "<span style='color:#64748b;font-size:12px;'>No activity yet</span>"
     chips = []
     for uname in usernames[:limit]:
         initial = (uname[:1] or "?").upper()
@@ -373,7 +385,6 @@ st.markdown(
             border-right: 1px solid rgba(56, 189, 248, 0.18);
         }
 
-        /* Live Market Ticker */
         .ticker-wrap {
             width: 100%;
             overflow: hidden;
@@ -400,7 +411,6 @@ st.markdown(
         .tk-dn { color: #f87171; margin-right: 26px; }
         .tk-neu { color: #38bdf8; margin-right: 26px; }
 
-        /* Hero Banner */
         .hero-banner {
             background: linear-gradient(125deg, rgba(15, 23, 42, 0.94), rgba(14, 116, 144, 0.26) 58%, rgba(217, 119, 6, 0.20));
             border: 1px solid rgba(56, 189, 248, 0.34);
@@ -424,7 +434,6 @@ st.markdown(
             margin: 0;
         }
 
-        /* Sidebar Command Pills */
         section[data-testid="stSidebar"] .stRadio > div[role="radiogroup"] {
             gap: 8px;
         }
@@ -502,7 +511,6 @@ st.markdown(
             margin: 12px 0 8px 2px;
         }
 
-        /* Glass Cards */
         .pro-card {
             background: linear-gradient(160deg, rgba(15, 23, 42, 0.90), rgba(9, 14, 26, 0.92));
             border: 1px solid rgba(56, 189, 248, 0.25);
@@ -669,7 +677,7 @@ def watch_approval_status():
         st.toast("❌ Verification Request Denied by Admin", icon="🚫")
         st.error("❌ Your verification request was denied by the Admin.")
     else:
-        st.info("⏳ Admin verification ka intezaar hai... Yeh screen apne aap update hogi.")
+        st.info("⏳ Waiting for admin verification... This screen will update automatically.")
 
 
 # ==========================================
@@ -711,7 +719,7 @@ def render_auth_portal():
                         st.rerun()
                     else:
                         log_login_attempt(u_name.strip() or "UNKNOWN", "FAILED")
-                        st.error("Invalid credentials. Dobara try karein ya naya account banayein.")
+                        st.error("Invalid credentials. Please try again or create a new account.")
             st.caption("Owner Demo Login: `admin` / `admin123`")
 
         with tab_signup:
@@ -722,9 +730,9 @@ def render_auth_portal():
                 conf_pass = st.text_input("Confirm Password", type="password")
                 if st.form_submit_button("Register & Get ₹10,00,000 Paper Capital", use_container_width=True):
                     if len(new_user.strip()) < 3 or len(new_pass) < 4:
-                        st.warning("Username kam se kam 3 aur password 4 characters ka rakhein.")
+                        st.warning("Username must be at least 3 characters and password at least 4 characters.")
                     elif new_pass != conf_pass:
-                        st.error("Passwords match nahi kar rahe.")
+                        st.error("Passwords do not match.")
                     else:
                         try:
                             conn = get_db()
@@ -743,9 +751,9 @@ def render_auth_portal():
                             )
                             conn.commit()
                             conn.close()
-                            st.success("Account ban gaya! Ab Login tab se enter karein.")
+                            st.success("Account created! Please switch to the Login tab to enter.")
                         except sqlite3.IntegrityError:
-                            st.error("Yeh username pehle se liya ja chuka hai. Dusra chunein.")
+                            st.error("That username is already taken. Please choose another.")
 
 
 if not st.session_state.logged_in:
@@ -858,7 +866,6 @@ with st.sidebar:
         st.session_state.waiting_approval = False
         st.rerun()
 
-# Moving Live Ticker
 st.markdown(
     f"""
     <div class="ticker-wrap">
@@ -938,11 +945,11 @@ if nav == "📊 Market Terminal":
         sentiment = st.slider("Simulate Market Momentum Score", 0, 100, 74)
         st.plotly_chart(render_speedometer(sentiment), use_container_width=True)
         if sentiment >= 65:
-            st.success("🟢 **PROFIT ZONE:** Buyers control mein hain. VWAP ke upar bullish breakout dekhein.")
+            st.success("🟢 **PROFIT ZONE:** Buyers are in control. Look for bullish breakouts above VWAP.")
         elif sentiment >= 35:
-            st.warning("🟡 **NEUTRAL ZONE:** Sideways market. Overtrading avoid karein.")
+            st.warning("🟡 **NEUTRAL ZONE:** Sideways market. Avoid overtrading.")
         else:
-            st.error("🔴 **LOSS / DANGER ZONE:** Heavy selling pressure. Capital bachayein.")
+            st.error("🔴 **LOSS / DANGER ZONE:** Heavy selling pressure. Protect your capital.")
 
 elif nav == "🎬 Video Hub":
     st.markdown("## 🎓 Video Lessons & Live Viewer/Liker Hub")
@@ -963,7 +970,6 @@ elif nav == "🎬 Video Hub":
     ).fetchall()
     conn.close()
 
-    # Group likes & views by lesson_id
     likes_by_lesson = {}
     for lid, uid, uname, liked_at in all_likes_rows:
         likes_by_lesson.setdefault(lid, []).append((uid, uname, liked_at))
@@ -995,8 +1001,8 @@ elif nav == "🎬 Video Hub":
         st.markdown(f"### {l_title} &nbsp; {badge_html}", unsafe_allow_html=True)
         st.markdown(
             f'<span class="stat-chip">📁 {l_cat}</span>'
-            f'<span class="stat-chip">👁️ {max(l_views, len(lesson_viewers))} views</span>'
-            f'<span class="stat-chip">👍 {max(l_likes, len(lesson_likers))} likes</span>'
+            f'<span class="stat-chip">👁️ {len(lesson_viewers)} viewers</span>'
+            f'<span class="stat-chip">👍 {len(lesson_likers)} likes</span>'
             f'<span class="stat-chip">🗓️ {l_created}</span>',
             unsafe_allow_html=True,
         )
@@ -1016,9 +1022,8 @@ elif nav == "🎬 Video Hub":
             else:
                 st.video(l_url)
         else:
-            st.warning("🔒 **Advanced Strategy Locked:** Yeh video sirf Pro Members ke liye hai.")
+            st.warning("🔒 **Advanced Strategy Locked:** This video is for Pro members only.")
 
-        # Direct Action Row
         b1, b2, _ = st.columns([1.3, 1, 4])
         like_label = f"💙 Liked ({len(lesson_likers)})" if is_liked else f"👍 Like ({len(lesson_likers)})"
         if b1.button(like_label, key=f"like_{l_id}"):
@@ -1028,21 +1033,19 @@ elif nav == "🎬 Video Hub":
         with b2.popover("🔗 Share"):
             st.code(l_url, language="text")
 
-        # Direct WHO LIKED & WHO VIEWED Avatar Preview right on the card!
         st.markdown(
             f"""
             <div class="engagement-box">
-                <div class="eng-title">💙 Kisne Like Kiya ({len(lesson_likers)})</div>
+                <div class="eng-title">💙 Liked By ({len(lesson_likers)})</div>
                 {render_avatar_chips(liked_usernames, "linear-gradient(135deg,#0ea5e9,#6366f1)")}
-                <div class="eng-title" style="margin-top:10px;">👁️ Kisne View Kiya ({len(lesson_viewers)})</div>
+                <div class="eng-title" style="margin-top:10px;">👁️ Viewed By ({len(lesson_viewers)})</div>
                 {render_avatar_chips(viewer_usernames, "linear-gradient(135deg,#10b981,#0d9488)")}
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        # Full Detailed Expander (Admin gets full ID + Timestamp table)
-        with st.expander(f"📋 Poori Like & View List dekhein ({len(lesson_likers)} Likes • {len(lesson_viewers)} Viewers)"):
+        with st.expander(f"📋 Full Like & View List ({len(lesson_likers)} Likes • {len(lesson_viewers)} Viewers)"):
             col_lk, col_vw = st.columns(2)
             with col_lk:
                 st.markdown("**💙 Liked By:**")
@@ -1052,7 +1055,7 @@ elif nav == "🎬 Video Hub":
                         md_lk += f"| `{uid or '-'}` | **@{uname}** | {liked_at} |\n"
                     st.markdown(md_lk)
                 else:
-                    st.caption("Abhi tak koi like nahi.")
+                    st.caption("No likes yet.")
             with col_vw:
                 st.markdown("**👁️ Viewed By:**")
                 if lesson_viewers:
@@ -1061,7 +1064,7 @@ elif nav == "🎬 Video Hub":
                         md_vw += f"| `{uid or '-'}` | **@{uname}** | {vcnt}x | {last_v} |\n"
                     st.markdown(md_vw)
                 else:
-                    st.caption("Abhi tak koi view log nahi.")
+                    st.caption("No views recorded yet.")
 
         with st.expander("💬 Student Discussions & Comments"):
             conn = get_db()
@@ -1073,7 +1076,7 @@ elif nav == "🎬 Video Hub":
             conn.close()
             for c_user, c_text, c_time in comments:
                 st.markdown(f"**@{c_user}** *({c_time})*: {c_text}")
-            new_comment = st.text_input("Comment ya sawal likhein...", key=f"c_in_{l_id}")
+            new_comment = st.text_input("Write a comment or question...", key=f"c_in_{l_id}")
             if st.button("Post Comment", key=f"c_btn_{l_id}") and new_comment.strip():
                 conn = get_db()
                 c = conn.cursor()
@@ -1134,7 +1137,7 @@ elif nav == "🎮 Paper Trading":
     conn.close()
 
     if not open_trades:
-        st.info("Abhi koi open position nahi hai. Upar se practice trade lagayein!")
+        st.info("No open positions yet. Place a practice trade above.")
     else:
         for t_id, t_sym, t_side, t_qty, t_entry in open_trades:
             diff = st.session_state.nifty_price - t_entry
@@ -1165,13 +1168,14 @@ elif nav == "💎 Upgrade to Pro":
         try:
             with open("sumit_qr.png", "rb") as f:
                 b64_qr = base64.b64encode(f.read()).decode()
-            st.markdown(
-                f'<img src="data:image/png;base64,{b64_qr}" width="240" style="border-radius:12px; border:2px solid #38bdf8;">'
-                '<p style="color:#94a3b8; font-size:13px; margin-top:8px;">UPI: sumitsaxena1450@okicici</p>',
-                unsafe_allow_html=True,
-            )
         except FileNotFoundError:
-            st.warning("QR image (`sumit_qr.png`) nahi mili. UPI ID: `sumitsaxena1450@okicici`.")
+            b64_qr = get_upi_qr_base64(UPI_ID, PAYEE_NAME)
+
+        st.markdown(
+            f'<img src="data:image/png;base64,{b64_qr}" width="240" style="border-radius:12px; border:2px solid #38bdf8;">'
+            f'<p style="color:#94a3b8; font-size:13px; margin-top:8px;">UPI: {UPI_ID}</p>',
+            unsafe_allow_html=True,
+        )
         st.markdown("</div>", unsafe_allow_html=True)
 
     with col_info:
@@ -1187,7 +1191,7 @@ elif nav == "💎 Upgrade to Pro":
         st.divider()
 
         if st.session_state.is_pro == 1:
-            st.success("🎉 **Approved!** Aapki Pro Membership active hai.")
+            st.success("🎉 **Approved!** Your Pro Membership is active.")
         else:
             user_phone = st.text_input("Your WhatsApp / Mobile Number", placeholder="e.g. 9876543210")
             pay_status = st.radio(
@@ -1202,4 +1206,172 @@ elif nav == "💎 Upgrade to Pro":
                     conn = get_db()
                     c = conn.cursor()
                     row = c.execute("SELECT email FROM users WHERE username = ?", (st.session_state.username,)).fetchone()
+                    conn.close()
                     u_email = row[0] if row else "N/A"
+                    clean_utr = utr_ref.strip() or "N/A"
+
+                    auto_sent = notify_owner_on_verify(
+                        st.session_state.username,
+                        u_email,
+                        user_phone.strip(),
+                        pay_status,
+                        clean_utr,
+                    )
+                    wa_url = build_whatsapp_approval_link(
+                        st.session_state.username,
+                        u_email,
+                        user_phone.strip(),
+                        pay_status,
+                        clean_utr,
+                    )
+
+                    st.session_state.waiting_approval = True
+                    if auto_sent:
+                        st.success("📩 Verification alert sent to the owner!")
+                    else:
+                        st.info("Auto-WhatsApp API key is not configured. Use the button below to message the owner directly.")
+
+                    st.link_button("📲 Send Approval Request on WhatsApp", wa_url, use_container_width=True)
+                else:
+                    st.warning("Please enter a valid WhatsApp/mobile number (at least 10 digits).")
+
+            watch_approval_status()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+elif nav == "🛠️ Owner Studio":
+    st.markdown("## 🛠️ Owner Studio & Control Center")
+    if st.session_state.role != "admin":
+        st.error("🔒 Access Denied: This section is only for the Owner/Admin.")
+        st.stop()
+
+    conn = get_db()
+    c = conn.cursor()
+
+    users_rows = c.execute(
+        "SELECT id, username, email, role, is_pro, virtual_balance, created_at FROM users ORDER BY id DESC"
+    ).fetchall()
+    logs_rows = c.execute(
+        "SELECT id, username, login_time, status FROM login_logs ORDER BY id DESC LIMIT 200"
+    ).fetchall()
+    lessons_admin = c.execute(
+        "SELECT id, title, category, tier, likes, COALESCE(views, 0), created_at FROM lessons ORDER BY id DESC"
+    ).fetchall()
+    trades_rows = c.execute(
+        "SELECT id, username, symbol, side, qty, entry_price, status, pnl, timestamp FROM paper_trades ORDER BY id DESC LIMIT 200"
+    ).fetchall()
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Total Users", len(users_rows))
+    m2.metric("Active Pro Users", sum(1 for u in users_rows if u[4] == 1))
+    m3.metric("Total Lessons", len(lessons_admin))
+    m4.metric("Paper Trades", len(trades_rows))
+
+    tab_users, tab_lessons, tab_logs, tab_trades = st.tabs(
+        ["👥 Users & Pro Access", "🎬 Publish Lesson", "🔐 Login Logs", "🎮 Paper Trades"]
+    )
+
+    with tab_users:
+        st.subheader("Manage Pro Approvals")
+        for uid, uname, uemail, urole, upro, ubal, ucreated in users_rows:
+            status_label = {1: "✅ PRO", -1: "❌ DENIED", 0: "🌱 FREE"}.get(upro, "🌱 FREE")
+            r1, r2, r3, r4, r5 = st.columns([2.2, 1.2, 1, 1, 1])
+            r1.markdown(f"**@{uname}** ({urole}) • `{status_label}`")
+            r2.caption(f"Bal: ₹{ubal:,.0f}")
+            if r3.button("Approve", key=f"app_{uid}"):
+                c.execute("UPDATE users SET is_pro = 1 WHERE id = ?", (uid,))
+                conn.commit()
+                st.rerun()
+            if r4.button("Deny", key=f"den_{uid}"):
+                c.execute("UPDATE users SET is_pro = -1 WHERE id = ?", (uid,))
+                conn.commit()
+                st.rerun()
+            if r5.button("Reset", key=f"rst_{uid}"):
+                c.execute("UPDATE users SET is_pro = 0 WHERE id = ?", (uid,))
+                conn.commit()
+                st.rerun()
+
+        st.download_button(
+            "⬇️ Export Users CSV",
+            make_csv(["id", "username", "email", "role", "is_pro", "virtual_balance", "created_at"], users_rows),
+            file_name="nifty_users.csv",
+            mime="text/csv",
+        )
+
+    with tab_lessons:
+        st.subheader("Add New Video Lesson")
+        with st.form("add_lesson_form", clear_on_submit=True):
+            title = st.text_input("Lesson Title")
+            category = st.selectbox("Category", ["Beginner Basics", "Price Action", "Pro Options", "Option Chain"])
+            tier = st.selectbox("Access Tier", ["FREE", "PAID"])
+            video_url = st.text_input("YouTube / Video URL", value="https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+            description = st.text_area("Description")
+            if st.form_submit_button("Publish Lesson", type="primary"):
+                if title.strip() and video_url.strip():
+                    c.execute(
+                        """
+                        INSERT INTO lessons (title, category, description, video_url, tier, likes, views, created_at)
+                        VALUES (?, ?, ?, ?, ?, 0, 0, ?)
+                        """,
+                        (
+                            title.strip(),
+                            category,
+                            description.strip(),
+                            video_url.strip(),
+                            tier,
+                            datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        ),
+                    )
+                    conn.commit()
+                    st.success("Lesson published!")
+                    st.rerun()
+                else:
+                    st.warning("Title and Video URL are required.")
+
+        st.dataframe(
+            [
+                {
+                    "ID": r[0],
+                    "Title": r[1],
+                    "Category": r[2],
+                    "Tier": r[3],
+                    "Likes": r[4],
+                    "Views": r[5],
+                    "Created": r[6],
+                }
+                for r in lessons_admin
+            ],
+            use_container_width=True,
+        )
+
+    with tab_logs:
+        st.dataframe(
+            [{"ID": r[0], "Username": r[1], "Time": r[2], "Status": r[3]} for r in logs_rows],
+            use_container_width=True,
+        )
+        st.download_button(
+            "⬇️ Export Login Logs CSV",
+            make_csv(["id", "username", "login_time", "status"], logs_rows),
+            file_name="login_logs.csv",
+            mime="text/csv",
+        )
+
+    with tab_trades:
+        st.dataframe(
+            [
+                {
+                    "ID": r[0],
+                    "User": r[1],
+                    "Symbol": r[2],
+                    "Side": r[3],
+                    "Qty": r[4],
+                    "Entry": r[5],
+                    "Status": r[6],
+                    "PnL": r[7],
+                    "Time": r[8],
+                }
+                for r in trades_rows
+            ],
+            use_container_width=True,
+        )
+
+    conn.close()
