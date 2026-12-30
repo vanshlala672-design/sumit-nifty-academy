@@ -8,27 +8,33 @@ from datetime import datetime, timedelta
 import plotly.graph_objects as go
 
 def notify_owner_on_verify(username, u_email, user_phone, pay_status, utr_ref):
-  owner_phone = st.secrets["OWNER_PHONE"]
-  api_key = st.secrets["TEXTMEBOT_API_KEY"]
+    owner_phone = st.secrets["OWNER_PHONE"]
+    api_key = st.secrets["TEXTMEBOT_API_KEY"]
+    admin_key = st.secrets["ADMIN_SECRET"]
 
-  message = (
-      "🔔 *Pro Verification Alert - Sumit Nifty*\n"
-      f"User: {username}\n"
-      f"Email: {u_email}\n"
-      f"Phone: {user_phone}\n"
-      f"Status: {pay_status}\n"
-      f"UTR: {utr_ref if utr_ref else 'N/A'}"
-  )
-	
-  encoded_msg = urllib.parse.quote(message)
-  endpoint = "https://api." + "textmebot.com" + "/send.php"
-  url = f"{endpoint}?recipient={owner_phone}&apikey={api_key}&text={encoded_msg}"
-    
-  try:
-      requests.get(url, timeout=10)
-  except Exception:
-      pass
+    base_app = "https://sumit-nifty.streamlit.app"
+    approve_link = f"{base_app}/?action=approve&user={urllib.parse.quote(username)}&key={admin_key}"
+    deny_link = f"{base_app}/?action=deny&user={urllib.parse.quote(username)}&key={admin_key}"
 
+    message = (
+        "🔔 *Pro Verification Alert - Sumit Nifty*\n"
+        f"User: {username}\n"
+        f"Email: {u_email}\n"
+        f"Phone: {user_phone}\n"
+        f"Status: {pay_status}\n"
+        f"UTR: {utr_ref}\n\n"
+        f"✅ *Approve:*\n{approve_link}\n\n"
+        f"❌ *Deny:*\n{deny_link}"
+    )
+
+    encoded_msg = urllib.parse.quote(message)
+    endpoint = "https://api." + "textmebot.com" + "/send.php"
+    url = f"{endpoint}?recipient={owner_phone}&apikey={api_key}&text={encoded_msg}"
+
+    try:
+        requests.get(url, timeout=10)
+    except Exception:
+        pass
 # ==========================================
 # 1. PAGE CONFIG & PROFESSIONAL DARK UI
 # ==========================================
