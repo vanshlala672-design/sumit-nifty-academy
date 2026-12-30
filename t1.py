@@ -177,7 +177,7 @@ init_db()
 # ==========================================
 # DIRECT WHATSAPP APPROVAL CONFIG (ZERO API NEEDED)
 # ==========================================
-ADMIN_WHATSAPP = "919999999999"          # Your 91 + 10-digit WhatsApp number
+ADMIN_WHATSAPP = "919454590377"          # Your 91 + 10-digit WhatsApp number
 ADMIN_SECRET_KEY = "SUMIT_PRO_99"        # Your custom secret password
 APP_BASE_URL = "https://streamlit.app"
 
