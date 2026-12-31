@@ -35,13 +35,13 @@ except Exception:
 # ==============================================================================
 APP_NAME = "NiftyDesk"
 OWNER_NAME = "Sumit Saxena"
-OWNER_EMAIL = "Sheetalsriv03@gmail.com"
+OWNER_EMAIL = "vanshlala672@gmail.com"
 OWNER_EMAIL_LOWER = OWNER_EMAIL.strip().lower()
 OWNER_UPI_ID = "sumitsaxena1450@okicici"
 OWNER_PHONE = "+91 94545 90377"
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "niftydesk.db"
+DB_PATH = BASE_DIR / "niftydesk_v2.db"
 UPLOADS_DIR = BASE_DIR / "uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
