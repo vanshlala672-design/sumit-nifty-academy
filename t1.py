@@ -1801,4 +1801,7 @@ def render_owner_console(user: dict) -> None:
     with k3:
         st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Videos</div><div class='nd-kpi-val'>{total_videos}</div></div>", unsafe_allow_html=True)
     with k4:
-        st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Views Logged</div><div class='nd-kpi-val'>{total_views}</
+       st.markdown(
+    f'<div class="nd-kpi"><div class="nd-kpi-label">Total Views Logged</div><div class="nd-kpi-val">{total_views}</div></div>',
+    unsafe_allow_html=True,
+)
