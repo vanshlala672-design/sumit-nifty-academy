@@ -26,9 +26,9 @@ OWNER_NAME = "Sumit Saxena"
 OWNER_UPI_ID = "sumitsaxena1450@okicici"
 OWNER_WHATSAPP_DIGITS = "919454590377"
 OWNER_WHATSAPP_DISPLAY = "+91 94545 90377"
-OWNER_EMAIL = st.secrets.get("OWNER_EMAIL", "vanshlala672@gmail.com").strip().lower()
-OWNER_PASSWORD_SECRET = st.secrets.get("111111", "").strip()
-PUBLIC_APP_URL = st.secrets.get("https://sumit-nifty.streamlit.app", "").strip().rstrip("/")
+OWNER_EMAIL = st.secrets.get("OWNER_EMAIL", "Sheetalsriv03@gmail.com").strip().lower()
+OWNER_PASSWORD_SECRET = st.secrets.get("OWNER_PASSWORD", "").strip()
+PUBLIC_APP_URL = st.secrets.get("APP_URL", "").strip().rstrip("/")
 
 DB_PATH = "niftydesk.db"
 UPLOAD_DIR = "uploads"
@@ -303,7 +303,7 @@ def apply_subscription_decision(sub_id: str, decision: str, decided_by: str):
 
 
 def build_whatsapp_links(sub_row: dict):
-    base = PUBLIC_https://sumit-nifty.streamlit.app/ or "https://your-app.streamlit.app"
+    base = PUBLIC_APP_URL or "https://your-app.streamlit.app"
     allow_url = f"{base}/?decision=allow&req_id={urllib.parse.quote(sub_row['id'])}&token={urllib.parse.quote(sub_row['action_token'])}"
     deny_url = f"{base}/?decision=deny&req_id={urllib.parse.quote(sub_row['id'])}&token={urllib.parse.quote(sub_row['action_token'])}"
     text = "\n".join(
