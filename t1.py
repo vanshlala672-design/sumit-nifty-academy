@@ -355,7 +355,7 @@ def build_svg_chart(values, is_up: bool) -> str:
 
 
 def find_qr_image():
-    for candidate in (BASE_DIR / "qr.jpg", BASE_DIR / "qr.png", BASE_DIR / "static" / "qr.jpg", BASE_DIR / "static" / "qr.png"):
+    for candidate in (BASE_DIR / "qr.jpg", BASE_DIR / "qr.png", BASE_DIR / "static" / "sumit_qr.png", BASE_DIR / "static" / "sumit_qr.png"):
         if candidate.exists():
             return candidate
     return None
@@ -781,7 +781,7 @@ with tabs[2]:
         if qr_path:
             st.image(str(qr_path), caption=f"UPI ID: {OWNER_UPI_ID}", width=270)
         else:
-            st.info("Add your QR screenshot as `qr.jpg` in your GitHub repo root to display it right here.")
+            st.info("sumit_qr.png")
         st.markdown(f'<div class="snd-upi">UPI ID: {esc(OWNER_UPI_ID)}</div>', unsafe_allow_html=True)
 
     with p_col2:
@@ -821,7 +821,7 @@ with tabs[2]:
                             f"Trader Name: {me['full_name']}\nEmail: {me['email']}\nMobile: {clean_phone}\n"
                             f"Plan: {sel_plan['name']} (Rs. {sel_plan['amount']})\nUPI ID: {OWNER_UPI_ID}\n"
                             f"UTR / Txn ID: {clean_utr}\nRequest ID: {req_id}\n\n"
-                            f"ALLOW ACCESS:\n{allow_url}\n\nDENY REQUEST:\n{deny_url}"
+                            f"ALLOW ACCESS:\n{https://sumit-nifty.streamlit.app/}\n\nDENY REQUEST:\n{https://sumit-nifty.streamlit.app/}"
                         )
                         wa_href = f"https://wa.me/{OWNER_WHATSAPP_INTL}?text={urllib.parse.quote(wa_text)}"
                         st.success("Request saved! Tap below to send structured details to Sumit Saxena on WhatsApp.")
