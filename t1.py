@@ -297,8 +297,8 @@ def apply_subscription_decision(req_id: str, decision: str):
 def send_whatsapp_cloud_api(req_row: dict) -> bool:
     if not WA_TOKEN or not WA_PHONE_ID:
         return False
-    allow_url = f"{APP_URL}/?review={urllib.parse.quote(req_row['id'])}&decision=allow&token={urllib.parse.quote(req_row['approval_token'])}"
-    deny_url = f"{APP_URL}/?review={urllib.parse.quote(req_row['id'])}&decision=deny&token={urllib.parse.quote(req_row['approval_token'])}"
+    allow_url = f"{https://sumit-nifty.streamlit.app/}/?review={urllib.parse.quote(req_row['id'])}&decision=allow&token={urllib.parse.quote(req_row['approval_token'])}"
+    deny_url = f"{https://sumit-nifty.streamlit.app/}/?review={urllib.parse.quote(req_row['id'])}&decision=deny&token={urllib.parse.quote(req_row['approval_token'])}"
     body = (
         f"New Subscription Payment Request\nName: {req_row['user_name']}\nEmail: {req_row['user_email']}\n"
         f"Phone: {req_row['user_phone']}\nPlan: {req_row['plan_name']} (Rs.{req_row['amount_inr']})\n"
