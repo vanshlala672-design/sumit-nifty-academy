@@ -28,7 +28,7 @@ OWNER_WHATSAPP_DIGITS = "919454590377"
 OWNER_WHATSAPP_DISPLAY = "+91 94545 90377"
 OWNER_EMAIL = st.secrets.get("OWNER_EMAIL", "vanshlala672@gmail.com").strip().lower()
 OWNER_PASSWORD_SECRET = st.secrets.get("111111", "").strip()
-PUBLIC_https://sumit-nifty.streamlit.app/ = st.secrets.get("https://sumit-nifty.streamlit.app", "").strip().rstrip("/")
+PUBLIC_APP_URL = st.secrets.get("https://sumit-nifty.streamlit.app", "").strip().rstrip("/")
 
 DB_PATH = "niftydesk.db"
 UPLOAD_DIR = "uploads"
