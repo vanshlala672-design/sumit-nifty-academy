@@ -46,12 +46,12 @@ def esc(value) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
-OWNER_EMAIL = get_cfg("OWNER_EMAIL", "Sheetalsriv03@gmail.com").lower()
+OWNER_EMAIL = get_cfg("OWNER_EMAIL", "vanshlala672@gmail.comgmail.com").lower()
 OWNER_NAME = "Sumit Saxena"
 OWNER_WHATSAPP = get_cfg("OWNER_WHATSAPP", "9454590377")
 OWNER_WHATSAPP_INTL = OWNER_WHATSAPP if OWNER_WHATSAPP.startswith("91") else f"91{OWNER_WHATSAPP}"
 OWNER_UPI_ID = get_cfg("OWNER_UPI_ID", "sumitsaxena1450@okicici")
-APP_URL = get_cfg("APP_URL", "https://nifty.streamlit.app").rstrip("/")
+APP_URL = get_cfg("APP_URL", "https://sumit-nifty.streamlit.app/").rstrip("/")
 WA_TOKEN = get_cfg("WHATSAPP_TOKEN", "")
 WA_PHONE_ID = get_cfg("WHATSAPP_PHONE_ID", "")
 
