@@ -52,7 +52,7 @@ def get_secret(key: str, default: str = "") -> str:
     return str(os.environ.get(key, default)).strip()
 
 
-OWNER_EMAIL = get_secret("OWNER_EMAIL", "Sheetalsriv03@gmail.com").lower()
+OWNER_EMAIL = get_secret("OWNER_EMAIL", "vanshlala672@gmail.com").lower()
 OWNER_PASSWORD_ENV = get_secret("OWNER_PASSWORD", "")
 
 UPI_NAME = "Sumit Saxena"
