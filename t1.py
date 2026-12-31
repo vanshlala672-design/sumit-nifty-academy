@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import html
@@ -15,7 +16,7 @@ import plotly.graph_objects as go
 import qrcode
 import streamlit as st
 
-# ── Page Config & Dark Institutional Styling ─────────────────────────
+# ── Page Config ──────────────────────────────────────────────────────
 st.set_page_config(
     page_title="NiftyDesk — Nifty 50 Trading Terminal",
     page_icon="📈",
@@ -31,6 +32,16 @@ def get_secret(key: str, default: str = "") -> str:
         return default
 
 
+def img_to_base64(path: str) -> str:
+    try:
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                return base64.b64encode(f.read()).decode("utf-8")
+    except Exception:
+        pass
+    return ""
+
+
 OWNER_NAME = "Sumit Saxena"
 OWNER_UPI_ID = "sumitsaxena1450@okicici"
 OWNER_WHATSAPP_DISPLAY = "+91 94545 90377"
@@ -42,38 +53,55 @@ UPLOAD_DIR = "uploads"
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".mov"}
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+VIDEO_THUMBS = {
+    "vid-free-01": "thumb_free_1.jpg",
+    "vid-free-02": "thumb_free_2.jpg",
+    "vid-paid-01": "thumb_paid_1.jpg",
+    "vid-paid-02": "thumb_paid_2.jpg",
+}
+
 PLANS = {
     "monthly-pro": {"name": "Nifty Pro Monthly", "price": 999, "billing": "Per month"},
     "quarterly-desk": {"name": "Trader Desk Quarterly", "price": 2499, "billing": "3 months"},
     "annual-elite": {"name": "Mentorship Annual", "price": 7999, "billing": "12 months"},
 }
 
+hero_b64 = img_to_base64("hero.jpg")
+bg_css = (
+    f"""background-image: linear-gradient(rgba(10,13,18,0.82), rgba(10,13,18,0.92)), url("data:image/jpeg;base64,{hero_b64}");
+        background-size: cover;
+        background-position: center;
+        background-attachment: fixed;"""
+    if hero_b64
+    else "background-color: #0A0D12;"
+)
+
 st.markdown(
-    """
+    f"""
     <style>
-      .stApp { background-color: #0A0D12; color: #F1F5F9; }
-      [data-testid="stSidebar"] { background-color: #11161F; border-right: 1px solid #232B3A; }
-      div[data-testid="stMetric"] {
-        background: #11161F;
+      .stApp {{ {bg_css} color: #F1F5F9; }}
+      [data-testid="stSidebar"] {{ background-color: rgba(17,22,31,0.96); border-right: 1px solid #232B3A; }}
+      div[data-testid="stMetric"] {{
+        background: rgba(17,22,31,0.9);
         border: 1px solid #232B3A;
         padding: 14px 16px;
         border-radius: 10px;
-      }
-      .nd-card {
-        background: #11161F;
+      }}
+      .nd-card {{
+        background: rgba(17,22,31,0.92);
         border: 1px solid #232B3A;
         border-radius: 12px;
         padding: 18px;
         margin-bottom: 14px;
-      }
-      .nd-muted { color: #94A3B8; font-size: 0.85rem; }
-      .stButton > button[kind="primary"] {
+      }}
+      .nd-muted {{ color: #94A3B8; font-size: 0.85rem; }}
+      .stButton > button[kind="primary"] {{
         background-color: #D4A14A;
         color: #0A0D12;
         font-weight: 600;
         border: none;
-      }
-      .stButton > button[kind="primary"]:hover { background-color: #E0B15E; color: #0A0D12; }
+      }}
+      .stButton > button[kind="primary"]:hover {{ background-color: #E0B15E; color: #0A0D12; }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -409,6 +437,9 @@ current_user = fetch_current_user()
 if not current_user:
     st.title("NiftyDesk")
     st.caption("Sumit Saxena Trading Academy · Paper Trading Simulator · Free & Paid Videos")
+    if os.path.exists("hero.jpg"):
+        st.image("hero.jpg", use_container_width=True)
+
     tab_login, tab_signup, tab_owner = st.tabs(["Log In", "Sign Up", "Owner Setup / Login"])
 
     with tab_login:
@@ -761,50 +792,65 @@ elif page == "Video Library":
         views, likes, liked = video_stats[v["id"]]
         locked = v["tier"] == "paid" and not is_unlocked
 
-        st.markdown(
-            f"""<div class="nd-card">
-              <div class="nd-muted">{html.escape('PAID PRO' if v['tier']=='paid' else 'FREE LESSON')} · {html.escape(v['category'])} · {html.escape(v['duration'])}</div>
-              <h3 style="margin:6px 0 4px 0;">{html.escape(v['title'])}</h3>
-              <p class="nd-muted" style="margin:0;">{html.escape(v['description'])}</p>
-            </div>""",
-            unsafe_allow_html=True,
-        )
-        c1, c2, c3 = st.columns([1.2, 1.2, 2.5])
-        c1.write(f"Views: **{views}**")
-        if c2.button(f"{'Unlike' if liked else 'Like'} ({likes})", key=f"lk-{v['id']}"):
-            conn = get_conn()
-            try:
-                if liked:
-                    conn.execute("DELETE FROM video_likes WHERE video_id = ? AND user_id = ?", (v["id"], current_user["id"]))
-                else:
-                    conn.execute(
-                        "INSERT INTO video_likes (id,video_id,user_id,user_name,user_email,liked_at) VALUES (?,?,?,?,?,?)",
-                        (f"lk-{secrets.token_hex(5)}", v["id"], current_user["id"], current_user["name"], current_user["email"], now_iso()),
-                    )
-                conn.commit()
-            finally:
-                conn.close()
-            st.rerun()
+        thumb_file = VIDEO_THUMBS.get(v["id"], "thumb_paid_1.jpg" if v["tier"] == "paid" else "thumb_free_1.jpg")
+        img_col, info_col = st.columns([1.2, 2.5])
+        with img_col:
+            if os.path.exists(thumb_file):
+                st.image(thumb_file, use_container_width=True)
+            else:
+                st.markdown(
+                    f"""<div class="nd-card" style="text-align:center; padding:40px 12px;">
+                      <div class="nd-muted">{html.escape('PAID PRO' if v['tier']=='paid' else 'FREE LESSON')}</div>
+                      <div>{html.escape(v['duration'])}</div>
+                    </div>""",
+                    unsafe_allow_html=True,
+                )
 
-        if locked:
-            c3.warning("Locked — Activate a Paid Subscription to watch.")
-        else:
-            if c3.button("Watch Lesson", key=f"wt-{v['id']}", type="primary"):
+        with info_col:
+            st.markdown(
+                f"""<div class="nd-card">
+                  <div class="nd-muted">{html.escape('PAID PRO' if v['tier']=='paid' else 'FREE LESSON')} · {html.escape(v['category'])} · {html.escape(v['duration'])}</div>
+                  <h3 style="margin:6px 0 4px 0;">{html.escape(v['title'])}</h3>
+                  <p class="nd-muted" style="margin:0;">{html.escape(v['description'])}</p>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+            c1, c2, c3 = st.columns([1, 1.2, 2])
+            c1.write(f"Views: **{views}**")
+            if c2.button(f"{'Unlike' if liked else 'Like'} ({likes})", key=f"lk-{v['id']}"):
                 conn = get_conn()
                 try:
-                    conn.execute(
-                        "INSERT INTO video_views (id,video_id,user_id,user_name,user_email,viewed_at) VALUES (?,?,?,?,?,?)",
-                        (f"vw-{secrets.token_hex(5)}", v["id"], current_user["id"], current_user["name"], current_user["email"], now_iso()),
-                    )
+                    if liked:
+                        conn.execute("DELETE FROM video_likes WHERE video_id = ? AND user_id = ?", (v["id"], current_user["id"]))
+                    else:
+                        conn.execute(
+                            "INSERT INTO video_likes (id,video_id,user_id,user_name,user_email,liked_at) VALUES (?,?,?,?,?,?)",
+                            (f"lk-{secrets.token_hex(5)}", v["id"], current_user["id"], current_user["name"], current_user["email"], now_iso()),
+                        )
                     conn.commit()
                 finally:
                     conn.close()
-                if v["file_path"] and os.path.exists(v["file_path"]):
-                    st.video(v["file_path"])
-                elif v["video_url"] and is_safe_url(v["video_url"]):
-                    st.video(v["video_url"])
-                else:
-                    st.info(f"Lesson brief opened: {v['description']} (Owner can attach an MP4 or YouTube URL anytime in Owner Logs.)")
+                st.rerun()
+
+            if locked:
+                c3.warning("Locked — Activate a Paid Subscription to watch.")
+            else:
+                if c3.button("Watch Lesson", key=f"wt-{v['id']}", type="primary"):
+                    conn = get_conn()
+                    try:
+                        conn.execute(
+                            "INSERT INTO video_views (id,video_id,user_id,user_name,user_email,viewed_at) VALUES (?,?,?,?,?,?)",
+                            (f"vw-{secrets.token_hex(5)}", v["id"], current_user["id"], current_user["name"], current_user["email"], now_iso()),
+                        )
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    if v["file_path"] and os.path.exists(v["file_path"]):
+                        st.video(v["file_path"])
+                    elif v["video_url"] and is_safe_url(v["video_url"]):
+                        st.video(v["video_url"])
+                    else:
+                        st.info(f"Lesson brief opened: {v['description']}")
 
 
 # ── PAGE 3: Subscription Payment (Silent Verify -> Live Notify) ──────
