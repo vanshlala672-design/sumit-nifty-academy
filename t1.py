@@ -516,7 +516,7 @@ def init_db():
                     ts,
                 ),
                 (
-                    "vid-free-01",
+                    "vid-free-02",
                     "Position Sizing & 1% Risk Rule for Newcomers",
                     "Exact Nifty (25 qty) and BankNifty (15 qty) lot-size formulas, hard stop-loss placement, and discipline checklist.",
                     "free",
