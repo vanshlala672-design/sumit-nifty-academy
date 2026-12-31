@@ -756,7 +756,7 @@ if not current_user:
         </div>
         <div class="nd-hero">
           <div class="nd-kicker">Sumit Saxena Trading Desk · Nifty 50 &amp; BankNifty</div>
-          <h1 class="nd-hero-title">Master Nifty price action with risk-free live simulation.----SUMIT SAXENA----</h1>
+          <h1 class="nd-hero-title">Master Nifty price action with risk-free live simulation./n----SUMIT SAXENA----</h1>
           <p class="nd-hero-desc">
             Practice real-time option &amp; futures entries with ₹10,00,000 paper margin, learn from structured Free and Paid video modules, and unlock premium content with instant live payment approval.
           </p>
