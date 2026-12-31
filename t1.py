@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import base64
 import hashlib
 import hmac
@@ -56,6 +58,7 @@ OWNER_PASSWORD_ENV = get_secret("OWNER_PASSWORD", "")
 UPI_NAME = "Sumit Saxena"
 UPI_ID = "sumitsaxena1450@okicici"
 SUPPORT_PHONE = "+91 94545 90377"
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 PLANS = {
     "Monthly Pro": {
@@ -173,14 +176,17 @@ def img_to_data_uri(key: str) -> str:
 def make_upi_qr_bytes(amount: int, plan_name: str) -> bytes | None:
     if not HAS_QRCODE:
         return None
-    upi_url = (
-        f"upi://pay?pa={quote(UPI_ID)}&pn={quote(UPI_NAME)}"
-        f"&am={amount}&cu=INR&tn={quote('NiftyDesk ' + plan_name)}"
-    )
-    img = qrcode.make(upi_url)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
+    try:
+        upi_url = (
+            f"upi://pay?pa={quote(UPI_ID)}&pn={quote(UPI_NAME)}"
+            f"&am={amount}&cu=INR&tn={quote('NiftyDesk ' + plan_name)}"
+        )
+        img = qrcode.make(upi_url)
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return buf.getvalue()
+    except Exception:
+        return None
 
 
 def df_to_csv_bytes(df: pd.DataFrame) -> bytes:
@@ -202,7 +208,7 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, stored: str) -> bool:
     try:
-        algo, salt_hex, hash_hex = stored.split("$", 2)
+        algo, salt_hex, hash_hex = str(stored).split("$", 2)
         if algo != "scrypt":
             return False
         salt = bytes.fromhex(salt_hex)
@@ -216,13 +222,19 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# DATABASE LAYER (SQLITE)
+# DATABASE LAYER (SQLITE + SAFE SCHEMA MIGRATION)
 # ─────────────────────────────────────────────────────────────────────────────
 def get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
+
+
+def ensure_column(conn: sqlite3.Connection, table: str, column: str, col_def: str) -> None:
+    cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
 
 
 def init_db() -> None:
@@ -327,6 +339,30 @@ def init_db() -> None:
             );
             """
         )
+
+        # Safe column migration if upgrading from an older niftydesk.db
+        ensure_column(conn, "users", "phone", "TEXT DEFAULT ''")
+        ensure_column(conn, "users", "role", "TEXT NOT NULL DEFAULT 'user'")
+        ensure_column(conn, "users", "plan_status", "TEXT NOT NULL DEFAULT 'free'")
+        ensure_column(conn, "users", "plan_name", "TEXT DEFAULT ''")
+        ensure_column(conn, "users", "created_at", "TEXT DEFAULT ''")
+
+        ensure_column(conn, "videos", "description", "TEXT DEFAULT ''")
+        ensure_column(conn, "videos", "duration", "TEXT DEFAULT '15:00'")
+        ensure_column(conn, "videos", "video_url", "TEXT DEFAULT ''")
+        ensure_column(conn, "videos", "local_file", "TEXT DEFAULT ''")
+        ensure_column(conn, "videos", "thumb_key", "TEXT DEFAULT 'thumb_free_1'")
+        ensure_column(conn, "videos", "created_at", "TEXT DEFAULT ''")
+
+        ensure_column(conn, "payments", "decided_at", "TEXT DEFAULT ''")
+        ensure_column(conn, "payments", "note", "TEXT DEFAULT ''")
+
+        ensure_column(conn, "notifications", "kind", "TEXT NOT NULL DEFAULT 'info'")
+        ensure_column(conn, "notifications", "is_read", "INTEGER NOT NULL DEFAULT 0")
+
+        ensure_column(conn, "paper_positions", "exit_price", "REAL")
+        ensure_column(conn, "paper_positions", "pnl", "REAL NOT NULL DEFAULT 0.0")
+        ensure_column(conn, "paper_positions", "closed_at", "TEXT DEFAULT ''")
 
         # Seed default 4 videos once so deleted videos do not return
         seeded = conn.execute(
@@ -583,6 +619,7 @@ def inject_css(hide_sidebar: bool = False) -> None:
         --nd-red: #F87171;
         --nd-text: #F3F5F8;
         --nd-muted: #9AA5B4;
+        accent-color: #D4A14A;
     }}
 
     html, body, .stApp {{
@@ -618,7 +655,11 @@ def inject_css(hide_sidebar: bool = False) -> None:
     }}
 
     div.stButton > button[kind="primary"],
-    div.stFormSubmitButton > button[kind="primary"],
+    div.stFormSubmitButton > button,
+    button[data-testid="baseButton-primary"],
+    button[data-testid="baseButton-primaryFormSubmit"],
+    button[data-testid="stBaseButton-primary"],
+    button[data-testid="stBaseButton-primaryFormSubmit"],
     div.stDownloadButton > button {{
         background-color: var(--nd-gold) !important;
         color: #0A0D12 !important;
@@ -629,14 +670,20 @@ def inject_css(hide_sidebar: bool = False) -> None:
         transition: all 0.16s ease !important;
     }}
     div.stButton > button[kind="primary"]:hover,
-    div.stFormSubmitButton > button[kind="primary"]:hover,
+    div.stFormSubmitButton > button:hover,
+    button[data-testid="baseButton-primary"]:hover,
+    button[data-testid="baseButton-primaryFormSubmit"]:hover,
+    button[data-testid="stBaseButton-primary"]:hover,
+    button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
     div.stDownloadButton > button:hover {{
         background-color: var(--nd-gold-hover) !important;
         border-color: var(--nd-gold-hover) !important;
         color: #0A0D12 !important;
     }}
 
-    div.stButton > button[kind="secondary"] {{
+    div.stButton > button[kind="secondary"],
+    button[data-testid="baseButton-secondary"],
+    button[data-testid="stBaseButton-secondary"] {{
         background-color: var(--nd-surface-2) !important;
         color: var(--nd-text) !important;
         border: 1px solid var(--nd-border) !important;
@@ -644,9 +691,21 @@ def inject_css(hide_sidebar: bool = False) -> None:
         border-radius: 10px !important;
         padding: 0.55rem 1.0rem !important;
     }}
-    div.stButton > button[kind="secondary"]:hover {{
+    div.stButton > button[kind="secondary"]:hover,
+    button[data-testid="baseButton-secondary"]:hover,
+    button[data-testid="stBaseButton-secondary"]:hover {{
         border-color: var(--nd-gold) !important;
         color: var(--nd-gold) !important;
+    }}
+
+    div[data-baseweb="tab-highlight"] {{
+        background-color: var(--nd-gold) !important;
+    }}
+    button[data-baseweb="tab"][aria-selected="true"] {{
+        color: var(--nd-gold) !important;
+    }}
+    div[role="radiogroup"] label div[data-testid="stMarkdownContainer"] p {{
+        color: var(--nd-text) !important;
     }}
 
     div[data-baseweb="input"] > div,
@@ -894,10 +953,9 @@ def render_lesson_card_html(v: dict) -> str:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# LIVE NOTIFICATION WATCHER (SILENT APPROVAL WITHOUT REFRESH)
+# LIVE NOTIFICATION WATCHER (VERSION-SAFE, SILENT APPROVAL WITHOUT REFRESH)
 # ─────────────────────────────────────────────────────────────────────────────
-@st.fragment(run_every=3)
-def live_status_watcher() -> None:
+def _check_live_updates() -> None:
     user = st.session_state.get("user")
     if not user:
         return
@@ -925,7 +983,8 @@ def live_status_watcher() -> None:
                 if n["kind"] == "success"
                 else ("❌" if n["kind"] == "error" else "🔔")
             )
-            st.toast(f"{n['title']} — {n['body']}", icon=icon)
+            if hasattr(st, "toast"):
+                st.toast(f"{n['title']} — {n['body']}", icon=icon)
             st.session_state["last_alert"] = {
                 "title": n["title"],
                 "body": n["body"],
@@ -948,7 +1007,8 @@ def live_status_watcher() -> None:
         if user.get("role") == "owner":
             prev_pending = st.session_state.get("_owner_pending_seen")
             if prev_pending is not None and pending_count > prev_pending:
-                st.toast("New payment request received in Owner Console!", icon="💰")
+                if hasattr(st, "toast"):
+                    st.toast("New payment request received in Owner Console!", icon="💰")
                 should_rerun = True
             st.session_state["_owner_pending_seen"] = pending_count
 
@@ -958,11 +1018,32 @@ def live_status_watcher() -> None:
         conn.close()
 
     if should_rerun:
-        st.rerun(scope="app")
+        try:
+            st.rerun(scope="app")
+        except TypeError:
+            st.rerun()
+
+
+if hasattr(st, "fragment"):
+
+    @st.fragment(run_every=3)
+    def live_status_watcher() -> None:
+        _check_live_updates()
+
+elif hasattr(st, "experimental_fragment"):
+
+    @st.experimental_fragment(run_every=3)
+    def live_status_watcher() -> None:
+        _check_live_updates()
+
+else:
+
+    def live_status_watcher() -> None:
+        _check_live_updates()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# LOGIN / SIGN UP FIRST SCREEN (OPENED BEFORE EVERYTHING)
+# LOGIN / SIGN UP FIRST SCREEN (UNIQUE KEYS TO PREVENT DUPLICATE WIDGET IDS)
 # ─────────────────────────────────────────────────────────────────────────────
 def render_auth_gate() -> None:
     st.markdown(
@@ -1019,8 +1100,15 @@ def render_auth_gate() -> None:
 
         with tab_login:
             with st.form("gate_login_form"):
-                em = st.text_input("Email Address", placeholder="you@example.com")
-                pw = st.text_input("Password", type="password", placeholder="Enter password")
+                em = st.text_input(
+                    "Email Address", placeholder="you@example.com", key="gate_login_email"
+                )
+                pw = st.text_input(
+                    "Password",
+                    type="password",
+                    placeholder="Enter password",
+                    key="gate_login_password",
+                )
                 submit_login = st.form_submit_button(
                     "Log In to NiftyDesk →", type="primary", use_container_width=True
                 )
@@ -1056,13 +1144,24 @@ def render_auth_gate() -> None:
         with tab_signup:
             owner_exists = has_owner_account()
             with st.form("gate_signup_form"):
-                nm = st.text_input("Full Name", placeholder="Your full name")
-                em = st.text_input("Email Address", placeholder="you@example.com")
-                ph = st.text_input("Phone Number (optional)", placeholder="+91 98XXXXXX10")
+                nm = st.text_input(
+                    "Full Name", placeholder="Your full name", key="gate_signup_name"
+                )
+                em = st.text_input(
+                    "Email Address",
+                    placeholder="you@example.com",
+                    key="gate_signup_email",
+                )
+                ph = st.text_input(
+                    "Phone Number (optional)",
+                    placeholder="+91 98XXXXXX10",
+                    key="gate_signup_phone",
+                )
                 pw = st.text_input(
                     "Create Password (min 6 characters)",
                     type="password",
                     placeholder="Minimum 6 characters",
+                    key="gate_signup_password",
                 )
                 if not owner_exists:
                     st.caption(
@@ -1191,8 +1290,14 @@ def build_option_chain(symbol: str, ltp: float) -> tuple[int, list[dict], dict[s
     for k in range(-3, 4):
         strike = atm + k * strike_step
         dist = ltp - strike
-        ce_ltp = round(max(12.0, base_prem + dist * 0.52 - abs(k) * (10 if symbol == "NIFTY" else 24)), 2)
-        pe_ltp = round(max(12.0, base_prem - dist * 0.52 - abs(k) * (10 if symbol == "NIFTY" else 24)), 2)
+        ce_ltp = round(
+            max(12.0, base_prem + dist * 0.52 - abs(k) * (10 if symbol == "NIFTY" else 24)),
+            2,
+        )
+        pe_ltp = round(
+            max(12.0, base_prem - dist * 0.52 - abs(k) * (10 if symbol == "NIFTY" else 24)),
+            2,
+        )
         h = hashlib.sha256(f"oc:{symbol}:{strike}".encode()).digest()
         rows.append(
             {
@@ -1209,7 +1314,9 @@ def build_option_chain(symbol: str, ltp: float) -> tuple[int, list[dict], dict[s
     return atm, rows, price_map
 
 
-def estimate_position_ltp(pos: dict, spot_ltp: float, spot_open: float, price_map: dict[str, float]) -> float:
+def estimate_position_ltp(
+    pos: dict, spot_ltp: float, spot_open: float, price_map: dict[str, float]
+) -> float:
     inst = pos["instrument"]
     if inst in price_map:
         return price_map[inst]
@@ -1235,7 +1342,7 @@ def render_simulator(user: dict) -> None:
             unsafe_allow_html=True,
         )
     with c3:
-        if st.button("Refresh Live Tick", use_container_width=True):
+        if st.button("Refresh Live Tick", key="sim_refresh_tick", use_container_width=True):
             st.session_state["sim_tick"] = st.session_state.get("sim_tick", 0) + 1
             st.rerun()
 
@@ -1334,7 +1441,13 @@ def render_simulator(user: dict) -> None:
         "#4ADE80" if c >= o else "#F87171" for o, c in zip(df["Open"], df["Close"])
     ]
     fig.add_trace(
-        go.Bar(x=df["idx"], y=df["Volume"], marker_color=vol_colors, opacity=0.55, name="Volume"),
+        go.Bar(
+            x=df["idx"],
+            y=df["Volume"],
+            marker_color=vol_colors,
+            opacity=0.55,
+            name="Volume",
+        ),
         row=2,
         col=1,
     )
@@ -1353,15 +1466,18 @@ def render_simulator(user: dict) -> None:
     with left:
         st.markdown("### Order Ticket")
         contract_opts = list(price_map.keys())
-        inst = st.selectbox("Contract", contract_opts, index=0)
-        side = st.radio("Side", ["BUY", "SELL"], horizontal=True)
-        lots = st.number_input("Lots", min_value=1, max_value=20, value=1, step=1)
+        inst = st.selectbox("Contract", contract_opts, index=0, key="sim_contract")
+        side = st.radio("Side", ["BUY", "SELL"], horizontal=True, key="sim_side")
+        lots = st.number_input("Lots", min_value=1, max_value=20, value=1, step=1, key="sim_lots")
         qty = int(lots * lot_size)
         est_price = price_map[inst]
         st.caption(f"Est. Fill Price: **₹{est_price:,.2f}** · Total Qty: **{qty}**")
 
         if st.button(
-            f"Place {side} Order ({qty} qty)", type="primary", use_container_width=True
+            f"Place {side} Order ({qty} qty)",
+            key="sim_place_order",
+            type="primary",
+            use_container_width=True,
         ):
             conn = get_conn()
             try:
@@ -1384,7 +1500,9 @@ def render_simulator(user: dict) -> None:
             st.success(f"Executed: {side} {symbol} {inst} ({qty} qty) @ {est_price:,.2f}")
             st.rerun()
 
-        if st.button("Reset Capital to ₹10,00,000", use_container_width=True):
+        if st.button(
+            "Reset Capital to ₹10,00,000", key="sim_reset_cap", use_container_width=True
+        ):
             conn = get_conn()
             try:
                 conn.execute(
@@ -1408,7 +1526,7 @@ def render_simulator(user: dict) -> None:
     with h_l:
         st.markdown(f"### Open Positions ({len(open_pos)})")
     with h_r:
-        if open_pos and st.button("Square Off All", use_container_width=True):
+        if open_pos and st.button("Square Off All", key="sim_sq_all", use_container_width=True):
             total_realized = 0.0
             conn = get_conn()
             try:
@@ -1492,7 +1610,7 @@ def render_simulator(user: dict) -> None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# VIDEO LIBRARY (FIXED ROW-BY-ROW 2-COL GRID + COUNTS PUBLIC, NAMES OWNER ONLY)
+# VIDEO LIBRARY (ROW-BY-ROW 2-COL GRID + COUNTS PUBLIC, NAMES OWNER ONLY)
 # ─────────────────────────────────────────────────────────────────────────────
 def record_view(video_id: str, user: dict) -> None:
     conn = get_conn()
@@ -1622,7 +1740,11 @@ def render_videos_page(user: dict) -> None:
                 st.session_state.pop("active_video_id", None)
 
     flt = st.radio(
-        "Filter", ["All", "Free", "Paid Pro"], horizontal=True, label_visibility="collapsed"
+        "Filter",
+        ["All", "Free", "Paid Pro"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="lib_filter",
     )
     if flt == "Free":
         shown = [v for v in videos if v["tier"] == "free"]
@@ -1664,7 +1786,7 @@ def render_subscribe_page(user: dict) -> None:
             unsafe_allow_html=True,
         )
 
-    plan_name = st.selectbox("Select Plan", list(PLANS.keys()))
+    plan_name = st.selectbox("Select Plan", list(PLANS.keys()), key="sub_plan_select")
     plan = PLANS[plan_name]
 
     col_qr, col_form = st.columns([1, 1.35], gap="large")
@@ -1700,8 +1822,11 @@ def render_subscribe_page(user: dict) -> None:
             utr = st.text_input(
                 "12-digit UPI UTR / Transaction Reference ID",
                 placeholder="e.g. 436512345678",
+                key="sub_utr",
             )
-            note = st.text_input("Optional note for owner", placeholder="e.g. Paid via GPay")
+            note = st.text_input(
+                "Optional note for owner", placeholder="e.g. Paid via GPay", key="sub_note"
+            )
             submitted = st.form_submit_button(
                 "Submit Payment Silently", type="primary", use_container_width=True
             )
@@ -1781,7 +1906,6 @@ def render_owner_console(user: dict) -> None:
         "Full private database: live subscription approvals, video upload & delete, who viewed/liked each video, registered users, paper trading leaderboard, audit logs, and backup downloads."
     )
 
-    # Quick summary KPIs
     conn = get_conn()
     try:
         total_users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
@@ -1795,10 +1919,653 @@ def render_owner_console(user: dict) -> None:
 
     k1, k2, k3, k4 = st.columns(4)
     with k1:
-        st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Registered Users</div><div class='nd-kpi-val'>{total_users}</div></div>", unsafe_allow_html=True)
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Registered Users</div><div class='nd-kpi-val'>{total_users}</div></div>",
+            unsafe_allow_html=True,
+        )
     with k2:
-        st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Pending Payments</div><div class='nd-kpi-val' style='color:#D4A14A;'>{pending_pays}</div></div>", unsafe_allow_html=True)
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Pending Payments</div><div class='nd-kpi-val' style='color:#D4A14A;'>{pending_pays}</div></div>",
+            unsafe_allow_html=True,
+        )
     with k3:
-        st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Videos</div><div class='nd-kpi-val'>{total_videos}</div></div>", unsafe_allow_html=True)
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Videos</div><div class='nd-kpi-val'>{total_videos}</div></div>",
+            unsafe_allow_html=True,
+        )
     with k4:
-        st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Views Logged</div><div class='nd-kpi-val'>{total_views}</
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Views Logged</div><div class='nd-kpi-val'>{total_views}</div></div>",
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
+
+    tabs = st.tabs(
+        [
+            "Payment Queue",
+            "Upload & Manage Videos",
+            "Who Viewed & Liked",
+            "Users DB",
+            "Paper Leaderboard",
+            "Audit Logs & Backup",
+        ]
+    )
+
+    with tabs[0]:
+        conn = get_conn()
+        try:
+            pays = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM payments ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END, created_at DESC"
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+        pending = [p for p in pays if p["status"] == "pending"]
+        st.markdown(f"### Pending Approvals ({len(pending)})")
+        if not pending:
+            st.caption("No pending requests right now.")
+        for p in pending:
+            c1, c2, c3 = st.columns([2.8, 0.9, 0.9])
+            with c1:
+                st.markdown(
+                    f"**{esc(p['user_name'])}** ({esc(p['user_email'])}) — **{esc(p['plan_name'])}** (₹{p['amount']:,})  \n"
+                    f"UTR: `{esc(p['utr'])}` · {esc(p['created_at'])}"
+                    + (f" · Note: {esc(p['note'])}" if p.get("note") else "")
+                )
+            with c2:
+                if st.button(
+                    "Allow", key=f"allow_{p['id']}", type="primary", use_container_width=True
+                ):
+                    conn = get_conn()
+                    try:
+                        conn.execute(
+                            "UPDATE payments SET status='approved', decided_at=? WHERE id=?",
+                            (now_str(), p["id"]),
+                        )
+                        conn.execute(
+                            "UPDATE users SET plan_status='pro', plan_name=? WHERE email=?",
+                            (p["plan_name"], p["user_email"]),
+                        )
+                        conn.execute(
+                            "INSERT INTO notifications (user_email, title, body, kind, created_at) VALUES (?, ?, ?, 'success', ?)",
+                            (
+                                p["user_email"],
+                                "Payment Approved",
+                                f"{p['plan_name']} is now active! Paid Pro videos are unlocked.",
+                                now_str(),
+                            ),
+                        )
+                        log_event(
+                            conn,
+                            user["email"],
+                            "payment_approved",
+                            f"{p['user_email']} ({p['id']})",
+                        )
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    st.success(f"Approved {p['user_email']}")
+                    st.rerun()
+            with c3:
+                if st.button("Deny", key=f"deny_{p['id']}", use_container_width=True):
+                    conn = get_conn()
+                    try:
+                        conn.execute(
+                            "UPDATE payments SET status='denied', decided_at=? WHERE id=?",
+                            (now_str(), p["id"]),
+                        )
+                        conn.execute(
+                            "UPDATE users SET plan_status='denied' WHERE email=?",
+                            (p["user_email"],),
+                        )
+                        conn.execute(
+                            "INSERT INTO notifications (user_email, title, body, kind, created_at) VALUES (?, ?, ?, 'error', ?)",
+                            (
+                                p["user_email"],
+                                "Payment Denied",
+                                f"UTR {p['utr']} could not be verified. Please check and resubmit.",
+                                now_str(),
+                            ),
+                        )
+                        log_event(
+                            conn,
+                            user["email"],
+                            "payment_denied",
+                            f"{p['user_email']} ({p['id']})",
+                        )
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    st.warning(f"Denied {p['user_email']}")
+                    st.rerun()
+            st.markdown("---")
+
+        if pays:
+            pay_df = pd.DataFrame(pays)
+            st.markdown("### All Payment History")
+            st.dataframe(pay_df, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download Payments CSV",
+                data=df_to_csv_bytes(pay_df),
+                file_name="niftydesk_payments.csv",
+                mime="text/csv",
+                key="dl_payments_csv",
+            )
+
+    with tabs[1]:
+        st.markdown("### Upload New Video")
+        with st.form("upload_video_form", clear_on_submit=True):
+            title = st.text_input("Lesson Title", key="up_title")
+            desc = st.text_area("Short Description", key="up_desc")
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                tier = st.selectbox("Tier", ["free", "paid"], key="up_tier")
+            with c2:
+                duration = st.text_input("Duration", value="15:00", key="up_duration")
+            with c3:
+                thumb_key = st.selectbox(
+                    "Thumbnail Image",
+                    ["thumb_free_1", "thumb_free_2", "thumb_paid_1", "thumb_paid_2"],
+                    key="up_thumb",
+                )
+            video_url = st.text_input("YouTube / MP4 URL (optional)", key="up_url")
+            uploaded = st.file_uploader(
+                "Or upload MP4 / WebM / MOV file (max 50 MB)",
+                type=["mp4", "webm", "mov"],
+                key="up_file",
+            )
+            submitted = st.form_submit_button(
+                "Publish Video", type="primary", use_container_width=True
+            )
+
+        if submitted:
+            clean_title = title.strip()
+            clean_url = safe_http_url(video_url) if video_url.strip() else ""
+            if not clean_title:
+                st.error("Title is required.")
+            elif video_url.strip() and not clean_url:
+                st.error("Video URL must start with https:// or http://")
+            elif (
+                uploaded is not None
+                and Path(uploaded.name).suffix.lower() not in ALLOWED_VIDEO_EXTS
+            ):
+                st.error("Unsupported video format. Use MP4, WebM, or MOV.")
+            elif uploaded is not None and uploaded.size > MAX_UPLOAD_BYTES:
+                st.error("Video file is too large (max 50 MB). Use a YouTube link instead.")
+            else:
+                local_name = ""
+                if uploaded is not None:
+                    ext = Path(uploaded.name).suffix.lower()
+                    local_name = f"vid_{int(time.time())}_{secrets.token_hex(3)}{ext}"
+                    (UPLOAD_DIR / local_name).write_bytes(uploaded.read())
+                vid_id = f"vid-{int(time.time())}-{secrets.token_hex(2)}"
+                conn = get_conn()
+                try:
+                    conn.execute(
+                        """
+                        INSERT INTO videos (id, title, description, tier, duration, video_url, local_file, thumb_key, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            vid_id,
+                            clean_title,
+                            desc.strip(),
+                            tier,
+                            duration.strip() or "15:00",
+                            clean_url,
+                            local_name,
+                            thumb_key,
+                            now_str(),
+                        ),
+                    )
+                    log_event(conn, user["email"], "video_uploaded", f"{vid_id} ({clean_title})")
+                    conn.commit()
+                finally:
+                    conn.close()
+                st.success(f"Published: {clean_title}")
+                st.rerun()
+
+        st.markdown("### Manage Existing Videos (Delete Duplicates)")
+        all_vids = fetch_videos_with_counts(user["email"])
+        if not all_vids:
+            st.caption("No videos in database.")
+        for v in all_vids:
+            c1, c2 = st.columns([4, 1])
+            with c1:
+                badge = "Free" if v["tier"] == "free" else "Paid Pro"
+                st.markdown(
+                    f"**{esc(v['title'])}** · `{badge}` · `{esc(v['duration'])}` · "
+                    f"{int(v['views'])} views · {int(v['likes'])} likes · thumb: `{esc(get_thumb_key_for_video(v))}`"
+                )
+            with c2:
+                if st.button("Delete", key=f"del_vid_{v['id']}", use_container_width=True):
+                    delete_video_by_id(v["id"], user["email"])
+                    st.success(f"Deleted: {v['title']}")
+                    st.rerun()
+
+    with tabs[2]:
+        conn = get_conn()
+        try:
+            summary_rows = [
+                dict(r)
+                for r in conn.execute(
+                    """
+                    SELECT v.title, v.tier,
+                        (SELECT COUNT(*) FROM video_views vv WHERE vv.video_id=v.id) AS views,
+                        (SELECT COUNT(*) FROM video_likes vl WHERE vl.video_id=v.id) AS likes
+                    FROM videos v ORDER BY v.created_at DESC
+                    """
+                ).fetchall()
+            ]
+            views_rows = [
+                dict(r)
+                for r in conn.execute(
+                    """
+                    SELECT v.title AS video, vv.user_name, vv.user_email, vv.viewed_at
+                    FROM video_views vv JOIN videos v ON v.id = vv.video_id
+                    ORDER BY vv.id DESC LIMIT 300
+                    """
+                ).fetchall()
+            ]
+            likes_rows = [
+                dict(r)
+                for r in conn.execute(
+                    """
+                    SELECT v.title AS video, vl.user_name, vl.user_email, vl.liked_at
+                    FROM video_likes vl JOIN videos v ON v.id = vl.video_id
+                    ORDER BY vl.liked_at DESC LIMIT 300
+                    """
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+        st.markdown("### Video Engagement Summary")
+        st.dataframe(
+            pd.DataFrame(summary_rows) if summary_rows else pd.DataFrame(),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        st.markdown("### Who Viewed Each Video (Owner Only)")
+        vdf = pd.DataFrame(views_rows) if views_rows else pd.DataFrame()
+        st.dataframe(vdf, use_container_width=True, hide_index=True)
+        if not vdf.empty:
+            st.download_button(
+                "Download Views CSV",
+                data=df_to_csv_bytes(vdf),
+                file_name="niftydesk_views.csv",
+                mime="text/csv",
+                key="dl_views_csv",
+            )
+
+        st.markdown("### Who Liked Each Video (Owner Only)")
+        ldf = pd.DataFrame(likes_rows) if likes_rows else pd.DataFrame()
+        st.dataframe(ldf, use_container_width=True, hide_index=True)
+        if not ldf.empty:
+            st.download_button(
+                "Download Likes CSV",
+                data=df_to_csv_bytes(ldf),
+                file_name="niftydesk_likes.csv",
+                mime="text/csv",
+                key="dl_likes_csv",
+            )
+
+    with tabs[3]:
+        conn = get_conn()
+        try:
+            users_rows = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT id, name, email, phone, role, plan_status, plan_name, created_at FROM users ORDER BY id DESC"
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+        udf = pd.DataFrame(users_rows) if users_rows else pd.DataFrame()
+        st.dataframe(udf, use_container_width=True, hide_index=True)
+        if not udf.empty:
+            st.download_button(
+                "Download Users CSV",
+                data=df_to_csv_bytes(udf),
+                file_name="niftydesk_users.csv",
+                mime="text/csv",
+                key="dl_users_csv",
+            )
+
+        non_owners = [u for u in users_rows if u["role"] != "owner"]
+        if non_owners:
+            st.markdown("### Quick Manual Access Control")
+            target_em = st.selectbox(
+                "Select User", [u["email"] for u in non_owners], key="owner_target_user"
+            )
+            mc1, mc2 = st.columns(2)
+            with mc1:
+                if st.button(
+                    "Grant Pro Access",
+                    key="owner_grant_pro",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    conn = get_conn()
+                    try:
+                        conn.execute(
+                            "UPDATE users SET plan_status='pro', plan_name='Manual Pro' WHERE email=?",
+                            (target_em,),
+                        )
+                        conn.execute(
+                            "INSERT INTO notifications (user_email, title, body, kind, created_at) VALUES (?, ?, ?, 'success', ?)",
+                            (
+                                target_em,
+                                "Pro Access Granted",
+                                "The owner unlocked your Paid Pro videos!",
+                                now_str(),
+                            ),
+                        )
+                        log_event(conn, user["email"], "manual_grant_pro", target_em)
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    st.success(f"Pro granted to {target_em}")
+                    st.rerun()
+            with mc2:
+                if st.button(
+                    "Revoke to Free", key="owner_revoke_free", use_container_width=True
+                ):
+                    conn = get_conn()
+                    try:
+                        conn.execute(
+                            "UPDATE users SET plan_status='free', plan_name='' WHERE email=?",
+                            (target_em,),
+                        )
+                        conn.execute(
+                            "INSERT INTO notifications (user_email, title, body, kind, created_at) VALUES (?, ?, ?, 'info', ?)",
+                            (
+                                target_em,
+                                "Plan Updated",
+                                "Your account has been moved back to the Free tier.",
+                                now_str(),
+                            ),
+                        )
+                        log_event(conn, user["email"], "manual_revoke_free", target_em)
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    st.warning(f"Revoked {target_em} to Free")
+                    st.rerun()
+
+    with tabs[4]:
+        conn = get_conn()
+        try:
+            lb_rows = [
+                dict(r)
+                for r in conn.execute(
+                    """
+                    SELECT u.name, u.email,
+                        COALESCE(pa.capital, 1000000.0) AS virtual_capital,
+                        ROUND(COALESCE(pa.capital, 1000000.0) - 1000000.0, 2) AS net_realized_pnl,
+                        (SELECT COUNT(*) FROM paper_positions pp WHERE pp.user_email = u.email) AS total_trades,
+                        (SELECT COUNT(*) FROM paper_positions pp WHERE pp.user_email = u.email AND pp.status='open') AS open_trades
+                    FROM users u
+                    LEFT JOIN paper_accounts pa ON pa.user_email = u.email
+                    ORDER BY virtual_capital DESC
+                    """
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+        st.markdown("### Trader Paper P&L Leaderboard")
+        st.dataframe(
+            pd.DataFrame(lb_rows) if lb_rows else pd.DataFrame(),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    with tabs[5]:
+        st.markdown("### GitHub Image Files Status")
+        status_rows = []
+        for key in ["hero", "thumb_free_1", "thumb_free_2", "thumb_paid_1", "thumb_paid_2", "qr"]:
+            found = find_image_file(key)
+            status_rows.append(
+                {
+                    "Expected Name": f"{key}.jpg",
+                    "Status": "✅ Found" if found else "❌ Missing",
+                    "Detected File": found.name if found else "Not found in root / assets / images",
+                }
+            )
+        st.dataframe(pd.DataFrame(status_rows), use_container_width=True, hide_index=True)
+        bc1, bc2 = st.columns(2)
+        with bc1:
+            if st.button(
+                "Refresh Image Cache", key="owner_refresh_imgs", use_container_width=True
+            ):
+                img_to_data_uri.clear()
+                st.rerun()
+        with bc2:
+            st.download_button(
+                "Download Full DB Backup (JSON)",
+                data=export_db_snapshot(),
+                file_name=f"niftydesk_backup_{datetime.now().strftime('%Y%m%d_%H%M')}.json",
+                mime="application/json",
+                use_container_width=True,
+                key="dl_db_json",
+            )
+
+        st.markdown("### Complete Audit Logs")
+        conn = get_conn()
+        try:
+            logs_rows = [
+                dict(r)
+                for r in conn.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 300").fetchall()
+            ]
+        finally:
+            conn.close()
+        log_df = pd.DataFrame(logs_rows) if logs_rows else pd.DataFrame()
+        st.dataframe(log_df, use_container_width=True, hide_index=True)
+        if not log_df.empty:
+            st.download_button(
+                "Download Audit Logs CSV",
+                data=df_to_csv_bytes(log_df),
+                file_name="niftydesk_audit_logs.csv",
+                mime="text/csv",
+                key="dl_logs_csv",
+            )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SIDEBAR NAVIGATION (WHEN LOGGED IN)
+# ─────────────────────────────────────────────────────────────────────────────
+def render_sidebar(user: dict) -> None:
+    is_owner = user.get("role") == "owner"
+    pending_c = get_pending_payment_count() if is_owner else 0
+
+    with st.sidebar:
+        st.markdown(
+            "<div class='nd-display' style='font-size:1.55rem;font-weight:800;margin-bottom:2px;'>NiftyDesk</div>",
+            unsafe_allow_html=True,
+        )
+        st.caption("Sumit Saxena Trading Desk")
+
+        nav_options = ["Home", "Paper Simulator", "Video Library", "Subscribe & Verify"]
+        if is_owner:
+            nav_options.append("Owner Logs & DB")
+
+        current = st.session_state.get("page", "Home")
+        if current not in nav_options:
+            current = "Home"
+
+        def fmt_nav(opt: str) -> str:
+            if opt == "Owner Logs & DB" and pending_c > 0:
+                return f"Owner Logs & DB ({pending_c} pending)"
+            return opt
+
+        page = st.radio(
+            "Navigation",
+            nav_options,
+            index=nav_options.index(current),
+            format_func=fmt_nav,
+            label_visibility="collapsed",
+            key="sidebar_nav",
+        )
+        st.session_state["page"] = page
+
+        st.markdown("---")
+        status_label = "OWNER" if is_owner else user.get("plan_status", "free").upper()
+        st.markdown(f"**{esc(user['name'])}**  \n`{status_label}`")
+        st.caption(user["email"])
+        if st.button("Log Out", key="sidebar_logout", use_container_width=True):
+            conn = get_conn()
+            try:
+                log_event(conn, user["email"], "logout", "")
+                conn.commit()
+            finally:
+                conn.close()
+            for k in ["user", "active_video_id", "last_alert", "_owner_pending_seen"]:
+                st.session_state.pop(k, None)
+            st.session_state["page"] = "Home"
+            st.rerun()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# HOME PAGE (EXACT HERO + FEATURED LESSONS)
+# ─────────────────────────────────────────────────────────────────────────────
+def render_alert_banner() -> None:
+    alert = st.session_state.get("last_alert")
+    if not alert:
+        return
+    cls = (
+        "success"
+        if alert["kind"] == "success"
+        else ("error" if alert["kind"] == "error" else "")
+    )
+    c1, c2 = st.columns([5, 0.8])
+    with c1:
+        st.markdown(
+            f"<div class='nd-notice {cls}'><strong>{esc(alert['title'])}:</strong> {esc(alert['body'])}</div>",
+            unsafe_allow_html=True,
+        )
+    with c2:
+        if st.button("Dismiss", key="dismiss_alert", use_container_width=True):
+            st.session_state.pop("last_alert", None)
+            st.rerun()
+
+
+def render_home(user: dict) -> None:
+    render_alert_banner()
+
+    st.markdown(
+        clean_html(
+            """
+            <div class="nd-hero">
+            <div class="nd-eyebrow">Sumit Saxena Trading Desk · Nifty 50 &amp; BankNifty</div>
+            <h1>Master Nifty price action with risk-free live simulation.</h1>
+            <p>Practice real-time option &amp; futures entries with ₹10,00,000 paper margin, learn from structured Free and Paid video modules, and unlock premium content with instant live payment approval.</p>
+            </div>
+            """
+        ),
+        unsafe_allow_html=True,
+    )
+
+    b1, b2, _ = st.columns([1.2, 1.2, 2.2])
+    with b1:
+        if st.button(
+            "Open Paper Simulator →",
+            key="home_open_sim",
+            type="primary",
+            use_container_width=True,
+        ):
+            st.session_state["page"] = "Paper Simulator"
+            st.rerun()
+    with b2:
+        if st.button(
+            "▷ Browse Video Library", key="home_browse_vids", use_container_width=True
+        ):
+            st.session_state["page"] = "Video Library"
+            st.rerun()
+
+    videos = fetch_videos_with_counts(user["email"])
+    free_count = sum(1 for v in videos if v["tier"] == "free")
+    paid_count = sum(1 for v in videos if v["tier"] == "paid")
+
+    conn = get_conn()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO paper_accounts (user_email, capital) VALUES (?, 1000000.0)",
+            (user["email"],),
+        )
+        conn.commit()
+        acct = conn.execute(
+            "SELECT capital FROM paper_accounts WHERE user_email=?", (user["email"],)
+        ).fetchone()
+        cap = float(acct["capital"]) if acct else 1000000.0
+    finally:
+        conn.close()
+
+    st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Paper Margin</div><div class='nd-kpi-val'>{format_inr(cap)}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k2:
+        st_lbl = (
+            "OWNER" if user["role"] == "owner" else user.get("plan_status", "free").upper()
+        )
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Subscription</div><div class='nd-kpi-val' style='color:#D4A14A;'>{st_lbl}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k3:
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Free Lessons</div><div class='nd-kpi-val'>{free_count}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with k4:
+        st.markdown(
+            f"<div class='nd-kpi'><div class='nd-kpi-label'>Paid Pro Lessons</div><div class='nd-kpi-val'>{paid_count}</div></div>",
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("<div style='height:30px'></div>", unsafe_allow_html=True)
+    head_l, head_r = st.columns([3, 1])
+    with head_l:
+        st.markdown("## Featured Lessons")
+        st.caption("Preview both Free foundations and Paid Pro strategy releases.")
+    with head_r:
+        if st.button("View all videos", key="home_view_all", use_container_width=True):
+            st.session_state["page"] = "Video Library"
+            st.rerun()
+
+    render_video_grid(videos[:4], user, key_prefix="home")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MAIN ENTRYPOINT
+# ─────────────────────────────────────────────────────────────────────────────
+init_db()
+current_user = st.session_state.get("user")
+
+if not current_user:
+    inject_css(hide_sidebar=True)
+    render_auth_gate()
+else:
+    inject_css(hide_sidebar=False)
+    render_sidebar(current_user)
+    live_status_watcher()
+
+    page = st.session_state.get("page", "Home")
+    if page == "Home":
+        render_home(current_user)
+    elif page == "Paper Simulator":
+        render_simulator(current_user)
+    elif page == "Video Library":
+        render_videos_page(current_user)
+    elif page == "Subscribe & Verify":
+        render_subscribe_page(current_user)
+    elif page == "Owner Logs & DB":
+        render_owner_console(current_user)
