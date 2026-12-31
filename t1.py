@@ -67,26 +67,28 @@ PLANS = {
 }
 
 hero_b64 = img_to_base64("hero.jpg")
+if not hero_b64:
+    st.warning("Debug: hero.jpg was not found in the repo root folder.")
+
 bg_css = (
-    f"""background-image: linear-gradient(rgba(10,13,18,0.82), rgba(10,13,18,0.92)), url("data:image/jpeg;base64,{hero_b64}");
-        background-size: cover;
-        background-position: center;
-        background-attachment: fixed;"""
+    f"""background-image: linear-gradient(rgba(10,13,18,0.45), rgba(10,13,18,0.65)), url("data:image/jpeg;base64,{hero_b64}") !important;
+        background-size: cover !important;
+        background-position: center !important;
+        background-attachment: fixed !important;"""
     if hero_b64
-    else "background-color: #0A0D12;"
+    else "background-color: #0A0D12 !important;"
 )
 
 st.markdown(
     f"""
     <style>
-      .stApp {{ {bg_css} color: #F1F5F9; }}
-      [data-testid="stSidebar"] {{ background-color: rgba(17,22,31,0.96); border-right: 1px solid #232B3A; }}
-      div[data-testid="stMetric"] {{
-        background: rgba(17,22,31,0.9);
-        border: 1px solid #232B3A;
-        padding: 14px 16px;
-        border-radius: 10px;
-      }}
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
+        {bg_css}
+        color: #F1F5F9;
+    }}
+    [data-testid="stHeader"] {{
+        background: transparent !important;
+    }}
       .nd-card {{
         background: rgba(17,22,31,0.92);
         border: 1px solid #232B3A;
