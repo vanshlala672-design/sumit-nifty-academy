@@ -36,7 +36,7 @@ st.set_page_config(
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "niftydesk_v2.db"
+DB_PATH = BASE_DIR / "niftydesk.db"
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 
@@ -1801,7 +1801,4 @@ def render_owner_console(user: dict) -> None:
     with k3:
         st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Videos</div><div class='nd-kpi-val'>{total_videos}</div></div>", unsafe_allow_html=True)
     with k4:
-       st.markdown(
-    f'<div class="nd-kpi"><div class="nd-kpi-label">Total Views Logged</div><div class="nd-kpi-val">{total_views}</div></div>',
-    unsafe_allow_html=True,
-)
+        st.markdown(f"<div class='nd-kpi'><div class='nd-kpi-label'>Total Views Logged</div><div class='nd-kpi-val'>{total_views}</
