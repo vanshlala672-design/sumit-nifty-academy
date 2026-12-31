@@ -1710,6 +1710,9 @@ def render_auth_gate() -> None:
                                 st.error("Owner account not found yet. Refresh to complete setup.")
                             else:
                                 ok, needs_upgrade = verify_password(own_pw, row["password_hash"])
+                                secret_pw = str(st.secrets.get("OWNER_PASSWORD", "")).strip()
+                                if not ok and secret_pw and own_pw == secret_pw:
+                                    ok, needs_upgrade = True, True
                                 if not ok:
                                     st.error("Incorrect owner password.")
                                 else:
