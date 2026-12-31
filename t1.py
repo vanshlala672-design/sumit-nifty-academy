@@ -981,12 +981,7 @@ def append_audit(conn: sqlite3.Connection, action: str, detail: str, actor_email
             )
         except Exception:
             pass
-    conn.execute(
-        "INSERT INTO audit_logs (id, action, detail, actor_email, created_at) VALUES (?, ?, ?, ?, ?)",
-        (f"aud-{uuid.uuid4().hex[:10]}", action, detail, actor_email, utc_now_iso()),
-    )
-
-
+            
 def owner_account_exists() -> bool:
     conn = db_connect()
     try:
