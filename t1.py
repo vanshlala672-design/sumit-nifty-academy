@@ -67,9 +67,6 @@ PLANS = {
 }
 
 hero_b64 = img_to_base64("hero.jpg")
-if not hero_b64:
-    st.warning("Debug: hero.jpg was not found in the repo root folder.")
-
 bg_css = (
     f"""background-image: linear-gradient(rgba(10,13,18,0.45), rgba(10,13,18,0.65)), url("data:image/jpeg;base64,{hero_b64}") !important;
         background-size: cover !important;
