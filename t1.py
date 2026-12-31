@@ -21,7 +21,7 @@ st.set_page_config(
     page_title="NiftyDesk — Nifty 50 Trading Terminal",
     page_icon="📈",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -66,41 +66,317 @@ PLANS = {
     "annual-elite": {"name": "Mentorship Annual", "price": 7999, "billing": "12 months"},
 }
 
-hero_b64 = img_to_base64("hero.jpg")
-bg_css = (
-    f"""background-image: linear-gradient(rgba(10,13,18,0.45), rgba(10,13,18,0.65)), url("data:image/jpeg;base64,{hero_b64}") !important;
-        background-size: cover !important;
-        background-position: center !important;
-        background-attachment: fixed !important;"""
-    if hero_b64
-    else "background-color: #0A0D12 !important;"
+HERO_B64 = img_to_base64("hero.jpg")
+
+
+def get_thumb_data_uri(video_id: str, tier: str) -> str:
+    default_file = "thumb_paid_1.jpg" if tier == "paid" else "thumb_free_1.jpg"
+    fname = VIDEO_THUMBS.get(video_id, default_file)
+    b64 = img_to_base64(fname)
+    return f"data:image/jpeg;base64,{b64}" if b64 else ""
+
+
+# ── Exact Screenshot Visual System (Obsidian + Warm Gold + Hairlines) ─
+hero_bg_layer = (
+    f"linear-gradient(90deg, rgba(10,13,18,0.95) 0%, rgba(10,13,18,0.82) 52%, rgba(10,13,18,0.48) 100%), "
+    f"linear-gradient(180deg, rgba(10,13,18,0.28) 0%, rgba(10,13,18,0.96) 100%), "
+    f"url('data:image/jpeg;base64,{HERO_B64}')"
+    if HERO_B64
+    else "linear-gradient(135deg, #0A0D12 0%, #11161F 60%, #1A1F2B 100%)"
 )
 
 st.markdown(
     f"""
     <style>
-    .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
-        {bg_css}
-        color: #F1F5F9;
-    }}
-    [data-testid="stHeader"] {{
-        background: transparent !important;
-    }}
-      .nd-card {{
-        background: rgba(17,22,31,0.92);
-        border: 1px solid #232B3A;
-        border-radius: 12px;
-        padding: 18px;
+      @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+      :root {{
+        --nd-bg: #0A0D12;
+        --nd-surface: #11161F;
+        --nd-surface-hover: #161C27;
+        --nd-border: #232B3A;
+        --nd-border-strong: #334155;
+        --nd-gold: #D4A14A;
+        --nd-gold-hover: #E0B15E;
+        --nd-text: #F1F5F9;
+        --nd-body: #CBD5E1;
+        --nd-muted: #94A3B8;
+        --nd-green: #4ADE80;
+        --nd-red: #F87171;
+      }}
+
+      html, body, .stApp {{
+        background-color: var(--nd-bg) !important;
+        color: var(--nd-text) !important;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
+      }}
+
+      h1, h2, h3, h4, .nd-display {{
+        font-family: 'Outfit', system-ui, sans-serif !important;
+        letter-spacing: -0.02em;
+      }}
+
+      .block-container {{
+        max-width: 1240px !important;
+        padding-top: 1.25rem !important;
+        padding-bottom: 3rem !important;
+      }}
+
+      /* Hide default Streamlit chrome for clean app look */
+      #MainMenu, footer {{ visibility: hidden; }}
+      header[data-testid="stHeader"] {{
+        background: rgba(10,13,18,0.88) !important;
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--nd-border);
+      }}
+
+      [data-testid="stSidebar"] {{
+        background-color: #0D1118 !important;
+        border-right: 1px solid var(--nd-border) !important;
+      }}
+
+      /* Top Brand Bar */
+      .nd-topbar {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 4px 18px 4px;
+        border-bottom: 1px solid var(--nd-border);
+        margin-bottom: 22px;
+      }}
+      .nd-brand {{
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.38rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        letter-spacing: -0.02em;
+      }}
+      .nd-top-sub {{
+        color: var(--nd-muted);
+        font-size: 0.82rem;
+      }}
+
+      /* Hero Banner (Matches Screenshot 2) */
+      .nd-hero {{
+        position: relative;
+        background-image: {hero_bg_layer};
+        background-size: cover;
+        background-position: center;
+        border: 1px solid var(--nd-border);
+        border-radius: 16px;
+        padding: 52px 34px;
+        margin-bottom: 34px;
+        overflow: hidden;
+      }}
+      .nd-kicker {{
+        color: var(--nd-gold);
+        font-size: 0.82rem;
+        font-weight: 500;
+        letter-spacing: 0.015em;
         margin-bottom: 14px;
       }}
-      .nd-muted {{ color: #94A3B8; font-size: 0.85rem; }}
-      .stButton > button[kind="primary"] {{
-        background-color: #D4A14A;
-        color: #0A0D12;
-        font-weight: 600;
-        border: none;
+      .nd-hero-title {{
+        font-family: 'Outfit', sans-serif;
+        font-size: clamp(2.1rem, 4.6vw, 3.35rem);
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        color: #FFFFFF;
+        max-width: 640px;
+        margin: 0 0 18px 0;
       }}
-      .stButton > button[kind="primary"]:hover {{ background-color: #E0B15E; color: #0A0D12; }}
+      .nd-hero-desc {{
+        font-size: 1.02rem;
+        line-height: 1.62;
+        color: var(--nd-body);
+        max-width: 560px;
+        margin: 0 0 26px 0;
+      }}
+
+      /* Section Header */
+      .nd-section-head {{
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 12px 0 18px 0;
+      }}
+      .nd-section-title {{
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin: 0;
+      }}
+      .nd-section-sub {{
+        color: var(--nd-muted);
+        font-size: 0.92rem;
+        margin: 4px 0 0 0;
+      }}
+      .nd-section-link {{
+        color: var(--nd-gold);
+        font-size: 0.9rem;
+        font-weight: 500;
+        white-space: nowrap;
+      }}
+
+      /* Featured Video Card (Exact match to Screenshot 1) */
+      .nd-lesson-card {{
+        background: var(--nd-surface);
+        border: 1px solid var(--nd-border);
+        border-radius: 14px;
+        overflow: hidden;
+        margin-bottom: 12px;
+        transition: border-color 0.18s ease;
+      }}
+      .nd-lesson-card:hover {{
+        border-color: var(--nd-border-strong);
+      }}
+      .nd-thumb-wrap {{
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        background: #0A0D12;
+        overflow: hidden;
+      }}
+      .nd-thumb-wrap img {{
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }}
+      .nd-thumb-scrim {{
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgba(10,13,18,0.92) 0%, rgba(10,13,18,0.22) 45%, transparent 100%);
+      }}
+      .nd-thumb-meta {{
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.8rem;
+      }}
+      .nd-tier-free {{
+        color: var(--nd-green);
+        font-weight: 500;
+      }}
+      .nd-tier-paid {{
+        color: var(--nd-gold);
+        font-weight: 500;
+      }}
+      .nd-duration {{
+        font-family: 'IBM Plex Mono', monospace;
+        color: #FFFFFF;
+        font-variant-numeric: tabular-nums;
+      }}
+      .nd-card-body {{
+        padding: 18px 20px 18px 20px;
+      }}
+      .nd-card-title {{
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.08rem;
+        font-weight: 600;
+        line-height: 1.35;
+        color: #FFFFFF;
+        margin: 0 0 8px 0;
+      }}
+      .nd-card-stats {{
+        font-size: 0.82rem;
+        color: var(--nd-muted);
+        font-variant-numeric: tabular-nums;
+      }}
+      .nd-card-desc {{
+        font-size: 0.84rem;
+        color: var(--nd-muted);
+        line-height: 1.5;
+        margin: 6px 0 10px 0;
+      }}
+
+      /* Dark Surface Cards & Metrics */
+      .nd-panel {{
+        background: var(--nd-surface);
+        border: 1px solid var(--nd-border);
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 14px;
+      }}
+      div[data-testid="stMetric"] {{
+        background: var(--nd-surface);
+        border: 1px solid var(--nd-border);
+        padding: 16px 18px;
+        border-radius: 12px;
+      }}
+      div[data-testid="stMetric"] label {{
+        color: var(--nd-muted) !important;
+        font-size: 0.78rem !important;
+      }}
+      div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
+        font-family: 'IBM Plex Mono', monospace !important;
+        color: #FFFFFF !important;
+        font-variant-numeric: tabular-nums;
+      }}
+
+      /* Primary Gold Buttons & Secondary Dark Buttons */
+      .stButton > button,
+      .stFormSubmitButton > button,
+      .stLinkButton > a {{
+        border-radius: 10px !important;
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+        font-weight: 600 !important;
+        font-size: 0.9rem !important;
+        padding: 0.58rem 1.2rem !important;
+        transition: all 0.18s ease !important;
+      }}
+      .stButton > button[kind="primary"],
+      .stFormSubmitButton > button[kind="primary"],
+      .stLinkButton > a[kind="primary"] {{
+        background-color: var(--nd-gold) !important;
+        color: #0A0D12 !important;
+        border: 1px solid var(--nd-gold) !important;
+      }}
+      .stButton > button[kind="primary"]:hover,
+      .stFormSubmitButton > button[kind="primary"]:hover {{
+        background-color: var(--nd-gold-hover) !important;
+        border-color: var(--nd-gold-hover) !important;
+        color: #0A0D12 !important;
+      }}
+      .stButton > button[kind="secondary"],
+      .stFormSubmitButton > button[kind="secondary"],
+      .stLinkButton > a {{
+        background-color: var(--nd-surface) !important;
+        color: #FFFFFF !important;
+        border: 1px solid var(--nd-border) !important;
+      }}
+      .stButton > button[kind="secondary"]:hover,
+      .stLinkButton > a:hover {{
+        background-color: var(--nd-surface-hover) !important;
+        border-color: var(--nd-border-strong) !important;
+      }}
+
+      /* Clean Inputs & Tabs */
+      input, textarea, select,
+      div[data-baseweb="input"] > div,
+      div[data-baseweb="select"] > div {{
+        background-color: #0D1118 !important;
+        border-color: var(--nd-border) !important;
+        color: #FFFFFF !important;
+        border-radius: 9px !important;
+      }}
+      button[data-baseweb="tab"] {{
+        color: var(--nd-muted) !important;
+        font-weight: 500 !important;
+      }}
+      button[data-baseweb="tab"][aria-selected="true"] {{
+        color: #FFFFFF !important;
+        border-bottom-color: var(--nd-gold) !important;
+      }}
+      div[data-testid="stRadio"] > div {{
+        gap: 10px;
+      }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -402,11 +678,49 @@ def save_paper_account(user_id: str, capital: float, positions: list, history: l
         conn.close()
 
 
+def render_lesson_card_html(video: dict, views: int, likes: int, show_desc: bool = False):
+    tier_cls = "nd-tier-paid" if video["tier"] == "paid" else "nd-tier-free"
+    tier_lbl = "Paid Pro" if video["tier"] == "paid" else "Free"
+    thumb_uri = get_thumb_data_uri(video["id"], video["tier"])
+    img_html = (
+        f'<img src="{thumb_uri}" alt="{html.escape(video["title"])}" />'
+        if thumb_uri
+        else '<div style="width:100%;height:100%;background:linear-gradient(135deg,#11161F,#1E293B);"></div>'
+    )
+    desc_html = (
+        f'<p class="nd-card-desc">{html.escape(video["description"])}</p>'
+        if show_desc and video.get("description")
+        else ""
+    )
+    st.markdown(
+        f"""
+        <div class="nd-lesson-card">
+          <div class="nd-thumb-wrap">
+            {img_html}
+            <div class="nd-thumb-scrim"></div>
+            <div class="nd-thumb-meta">
+              <span class="{tier_cls}">{tier_lbl}</span>
+              <span class="nd-duration">{html.escape(video["duration"])}</span>
+            </div>
+          </div>
+          <div class="nd-card-body">
+            <h3 class="nd-card-title">{html.escape(video["title"])}</h3>
+            {desc_html}
+            <div class="nd-card-stats">{views} views · {likes} likes</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 # ── Session Boot ─────────────────────────────────────────────────────
 if "user_id" not in st.session_state:
     st.session_state.user_id = None
 if "last_notif_id" not in st.session_state:
     st.session_state.last_notif_id = None
+if "nav_page" not in st.session_state:
+    st.session_state.nav_page = "Overview"
 if "nifty_candles" not in st.session_state:
     price = 24780.0
     rows = []
@@ -431,13 +745,25 @@ def fetch_current_user():
         conn.close()
 
 
-# ── Auth Gate (Connected Login / Sign Up / Owner Access) ─────────────
+# ── Auth Gate (Exact Hero Texture + Connected Login / Sign Up / Owner) ─
 current_user = fetch_current_user()
 if not current_user:
-    st.title("NiftyDesk")
-    st.caption("Sumit Saxena Trading Academy · Paper Trading Simulator · Free & Paid Videos")
-    if os.path.exists("hero.jpg"):
-        st.image("hero.jpg", use_container_width=True)
+    st.markdown(
+        """
+        <div class="nd-topbar">
+          <div class="nd-brand">NiftyDesk</div>
+          <div class="nd-top-sub">Sumit Saxena Trading Desk</div>
+        </div>
+        <div class="nd-hero">
+          <div class="nd-kicker">Sumit Saxena Trading Desk · Nifty 50 &amp; BankNifty</div>
+          <h1 class="nd-hero-title">Master Nifty price action with risk-free live simulation.</h1>
+          <p class="nd-hero-desc">
+            Practice real-time option &amp; futures entries with ₹10,00,000 paper margin, learn from structured Free and Paid video modules, and unlock premium content with instant live payment approval.
+          </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     tab_login, tab_signup, tab_owner = st.tabs(["Log In", "Sign Up", "Owner Setup / Login"])
 
@@ -455,6 +781,7 @@ if not current_user:
                         conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now_iso(), row["id"]))
                         conn.commit()
                         st.session_state.user_id = row["id"]
+                        st.session_state.nav_page = "Owner Logs & DB" if row["role"] == "owner" else "Overview"
                         user_name, user_email = row["name"], row["email"]
                         logged_in = True
                 finally:
@@ -492,6 +819,7 @@ if not current_user:
                             )
                             conn.commit()
                             st.session_state.user_id = uid
+                            st.session_state.nav_page = "Overview"
                             created = True
                     finally:
                         conn.close()
@@ -528,6 +856,7 @@ if not current_user:
                         finally:
                             conn.close()
                         st.session_state.user_id = oid
+                        st.session_state.nav_page = "Owner Logs & DB"
                         log_audit("OWNER_CLAIMED", f"Owner account claimed ({OWNER_EMAIL}).")
                         st.rerun()
         else:
@@ -560,6 +889,7 @@ if not current_user:
                                 st.session_state.user_id = row["id"]
                         finally:
                             conn.close()
+                        st.session_state.nav_page = "Owner Logs & DB"
                         st.rerun()
                     else:
                         st.error("Incorrect owner credentials.")
@@ -605,24 +935,100 @@ def live_notification_watcher():
 
 live_notification_watcher()
 
-# ── Sidebar Navigation ───────────────────────────────────────────────
-st.sidebar.markdown("### NiftyDesk")
-st.sidebar.caption(f"{current_user['name']} · {current_user['subscription_status'].upper()}")
-nav_items = ["Paper Simulator", "Video Library", "Subscribe & Verify"]
+# ── Top Navigation Bar (Matches Screenshot Header) ───────────────────
+nav_items = ["Overview", "Paper Simulator", "Video Library", "Subscribe & Verify"]
 if current_user["role"] == "owner":
     nav_items.append("Owner Logs & DB")
-page = st.sidebar.radio("Navigate", nav_items)
-if st.sidebar.button("Log Out"):
-    st.session_state.user_id = None
-    st.session_state.last_notif_id = None
-    st.rerun()
+
+if st.session_state.nav_page not in nav_items:
+    st.session_state.nav_page = "Overview"
+
+top_l, top_r = st.columns([3, 1.2])
+with top_l:
+    st.markdown(
+        f'<div class="nd-brand" style="padding-top:4px;">NiftyDesk <span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:0.78rem;font-weight:500;color:#94A3B8;margin-left:10px;">{html.escape(current_user["name"])} · {html.escape(current_user["subscription_status"].upper())}</span></div>',
+        unsafe_allow_html=True,
+    )
+with top_r:
+    if st.button("Log Out", key="top_logout", use_container_width=True):
+        st.session_state.user_id = None
+        st.session_state.last_notif_id = None
+        st.session_state.nav_page = "Overview"
+        st.rerun()
+
+st.markdown('<div style="border-bottom:1px solid #232B3A;margin:6px 0 14px 0;"></div>', unsafe_allow_html=True)
+
+nav_cols = st.columns(len(nav_items))
+for idx, label in enumerate(nav_items):
+    btn_type = "primary" if st.session_state.nav_page == label else "secondary"
+    if nav_cols[idx].button(label, key=f"nav-{label}", type=btn_type, use_container_width=True):
+        st.session_state.nav_page = label
+        st.rerun()
+
+page = st.session_state.nav_page
+
+
+# ── PAGE 0: Overview (Exact Match to Both Screenshots!) ──────────────
+if page == "Overview":
+    st.markdown(
+        """
+        <div class="nd-hero">
+          <div class="nd-kicker">Sumit Saxena Trading Desk · Nifty 50 &amp; BankNifty</div>
+          <h1 class="nd-hero-title">Master Nifty price action with risk-free live simulation.</h1>
+          <p class="nd-hero-desc">
+            Practice real-time option &amp; futures entries with ₹10,00,000 paper margin, learn from structured Free and Paid video modules, and unlock premium content with instant live payment approval.
+          </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    cta1, cta2, _ = st.columns([1.4, 1.4, 2.2])
+    if cta1.button("Open Paper Simulator  →", type="primary", use_container_width=True):
+        st.session_state.nav_page = "Paper Simulator"
+        st.rerun()
+    if cta2.button("▷  Browse Video Library", type="secondary", use_container_width=True):
+        st.session_state.nav_page = "Video Library"
+        st.rerun()
+
+    st.markdown(
+        """
+        <div class="nd-section-head" style="margin-top:42px;">
+          <div>
+            <h2 class="nd-section-title">Featured Lessons</h2>
+            <p class="nd-section-sub">Preview both Free foundations and Paid Pro strategy releases.</p>
+          </div>
+          <div class="nd-section-link">View all videos</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    conn = get_conn()
+    try:
+        feat_videos = [dict(r) for r in conn.execute("SELECT * FROM videos ORDER BY created_at DESC LIMIT 4").fetchall()]
+        feat_stats = {
+            v["id"]: (
+                conn.execute("SELECT COUNT(*) FROM video_views WHERE video_id = ?", (v["id"],)).fetchone()[0],
+                conn.execute("SELECT COUNT(*) FROM video_likes WHERE video_id = ?", (v["id"],)).fetchone()[0],
+            )
+            for v in feat_videos
+        }
+    finally:
+        conn.close()
+
+    fcols = st.columns(2)
+    for i, v in enumerate(feat_videos):
+        vw, lk = feat_stats[v["id"]]
+        with fcols[i % 2]:
+            render_lesson_card_html(v, vw, lk, show_desc=False)
 
 
 # ── PAGE 1: Paper Trading Simulator ──────────────────────────────────
-if page == "Paper Simulator":
-    st.title("Nifty 50 Paper Trading Simulator")
+elif page == "Paper Simulator":
+    st.markdown('<h1 style="margin-bottom:4px;">Nifty 50 Paper Trading Simulator</h1>', unsafe_allow_html=True)
     candles = st.session_state.nifty_candles
-    if st.button("Simulate Next Market Tick"):
+    if st.button("Simulate Next Market Tick", type="primary"):
         last = candles[-1]
         o = last["close"]
         c = round(o + random.uniform(-24, 26), 2)
@@ -721,7 +1127,7 @@ if page == "Paper Simulator":
                     st.success(f"{side} {qty} qty {sym} @ ₹{ltp:.2f}")
                     st.rerun()
 
-        if st.button("Reset Paper Capital (₹10L)"):
+        if st.button("Reset Paper Capital (₹10L)", use_container_width=True):
             save_paper_account(current_user["id"], 1000000.0, [], [])
             st.rerun()
 
@@ -761,7 +1167,17 @@ if page == "Paper Simulator":
 
 # ── PAGE 2: Free & Paid Video Hub ────────────────────────────────────
 elif page == "Video Library":
-    st.title("Nifty Trading Video Hub")
+    st.markdown(
+        """
+        <div class="nd-section-head">
+          <div>
+            <h1 class="nd-section-title" style="font-size:2rem;">Featured Lessons</h1>
+            <p class="nd-section-sub">Preview both Free foundations and Paid Pro strategy releases.</p>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     tier_filter = st.radio("Filter", ["All", "Free", "Paid Pro"], horizontal=True)
     is_unlocked = current_user["role"] == "owner" or current_user["subscription_status"] == "active"
 
@@ -783,40 +1199,20 @@ elif page == "Video Library":
     finally:
         conn.close()
 
-    for v in all_videos:
-        if tier_filter == "Free" and v["tier"] != "free":
-            continue
-        if tier_filter == "Paid Pro" and v["tier"] != "paid":
-            continue
+    shown = [
+        v
+        for v in all_videos
+        if (tier_filter == "All") or (tier_filter == "Free" and v["tier"] == "free") or (tier_filter == "Paid Pro" and v["tier"] == "paid")
+    ]
+
+    vcols = st.columns(2)
+    for i, v in enumerate(shown):
         views, likes, liked = video_stats[v["id"]]
         locked = v["tier"] == "paid" and not is_unlocked
-
-        thumb_file = VIDEO_THUMBS.get(v["id"], "thumb_paid_1.jpg" if v["tier"] == "paid" else "thumb_free_1.jpg")
-        img_col, info_col = st.columns([1.2, 2.5])
-        with img_col:
-            if os.path.exists(thumb_file):
-                st.image(thumb_file, use_container_width=True)
-            else:
-                st.markdown(
-                    f"""<div class="nd-card" style="text-align:center; padding:40px 12px;">
-                      <div class="nd-muted">{html.escape('PAID PRO' if v['tier']=='paid' else 'FREE LESSON')}</div>
-                      <div>{html.escape(v['duration'])}</div>
-                    </div>""",
-                    unsafe_allow_html=True,
-                )
-
-        with info_col:
-            st.markdown(
-                f"""<div class="nd-card">
-                  <div class="nd-muted">{html.escape('PAID PRO' if v['tier']=='paid' else 'FREE LESSON')} · {html.escape(v['category'])} · {html.escape(v['duration'])}</div>
-                  <h3 style="margin:6px 0 4px 0;">{html.escape(v['title'])}</h3>
-                  <p class="nd-muted" style="margin:0;">{html.escape(v['description'])}</p>
-                </div>""",
-                unsafe_allow_html=True,
-            )
-            c1, c2, c3 = st.columns([1, 1.2, 2])
-            c1.write(f"Views: **{views}**")
-            if c2.button(f"{'Unlike' if liked else 'Like'} ({likes})", key=f"lk-{v['id']}"):
+        with vcols[i % 2]:
+            render_lesson_card_html(v, views, likes, show_desc=True)
+            b1, b2 = st.columns(2)
+            if b1.button(f"{'Unlike' if liked else 'Like'} ({likes})", key=f"lk-{v['id']}", use_container_width=True):
                 conn = get_conn()
                 try:
                     if liked:
@@ -832,9 +1228,11 @@ elif page == "Video Library":
                 st.rerun()
 
             if locked:
-                c3.warning("Locked — Activate a Paid Subscription to watch.")
+                if b2.button("Unlock Pro", key=f"un-{v['id']}", type="primary", use_container_width=True):
+                    st.session_state.nav_page = "Subscribe & Verify"
+                    st.rerun()
             else:
-                if c3.button("Watch Lesson", key=f"wt-{v['id']}", type="primary"):
+                if b2.button("Watch Lesson", key=f"wt-{v['id']}", type="primary", use_container_width=True):
                     conn = get_conn()
                     try:
                         conn.execute(
@@ -854,8 +1252,18 @@ elif page == "Video Library":
 
 # ── PAGE 3: Subscription Payment (Silent Verify -> Live Notify) ──────
 elif page == "Subscribe & Verify":
-    st.title("Unlock Paid Pro Videos")
-    st.caption(f"Pay directly to {OWNER_NAME} · UPI ID: {OWNER_UPI_ID}")
+    st.markdown(
+        f"""
+        <div class="nd-section-head">
+          <div>
+            <div class="nd-kicker" style="margin-bottom:6px;">Paid Membership · Instant Live Verification</div>
+            <h1 class="nd-section-title" style="font-size:2rem;">Unlock Paid Pro Videos</h1>
+            <p class="nd-section-sub">Pay directly to {OWNER_NAME} · UPI ID: {OWNER_UPI_ID}</p>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     plan_key = st.selectbox(
         "Select Plan",
@@ -876,16 +1284,16 @@ elif page == "Subscribe & Verify":
             )
         st.code(OWNER_UPI_ID, language=None)
         upi_url = f"upi://pay?pa={urllib.parse.quote(OWNER_UPI_ID)}&pn={urllib.parse.quote(OWNER_NAME)}&am={plan['price']}&cu=INR"
-        st.link_button(f"Pay ₹{plan['price']} via UPI App", upi_url)
+        st.link_button(f"Pay ₹{plan['price']} via UPI App", upi_url, use_container_width=True)
 
     with right:
         with st.form("verify_payment_form"):
             st.subheader("Verify Payment")
-            st.caption("No message needs to be sent manually — once you submit, the owner receives it silently and your screen updates live on Allow or Deny.")
+            st.caption("No message needs to be sent manually — once submitted, the owner receives it silently and your screen updates live on Allow or Deny.")
             phone = st.text_input("Your WhatsApp / Phone Number", value=current_user["phone"])
             utr = st.text_input("UPI Transaction ID / UTR Number")
             note = st.text_input("Optional Note")
-            submitted = st.form_submit_button("Verify Payment", type="primary")
+            submitted = st.form_submit_button("Verify Payment", type="primary", use_container_width=True)
             if submitted:
                 if len(utr.strip()) < 6:
                     st.error("Please enter a valid UTR / Transaction ID (min 6 characters).")
@@ -937,7 +1345,17 @@ elif page == "Subscribe & Verify":
 
 # ── PAGE 4: Owner-Only Database & Logs ───────────────────────────────
 elif page == "Owner Logs & DB" and current_user["role"] == "owner":
-    st.title("Owner Database & Verification Console")
+    st.markdown(
+        """
+        <div class="nd-section-head">
+          <div>
+            <div class="nd-kicker" style="margin-bottom:6px;">Private Database · Owner Access Only</div>
+            <h1 class="nd-section-title" style="font-size:2rem;">Owner Database &amp; Verification Console</h1>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     conn = get_conn()
     try:
         subs = [dict(r) for r in conn.execute("SELECT * FROM subscriptions ORDER BY created_at DESC").fetchall()]
@@ -970,7 +1388,7 @@ elif page == "Owner Logs & DB" and current_user["role"] == "owner":
             c1.write(
                 f"**{s['user_name']}** ({s['user_email']} · {s['user_phone']}) — {s['plan_name']} ₹{s['amount']} · UTR `{s['utr']}` · **{s['status'].upper()}**"
             )
-            if c2.button("Allow", key=f"al-{s['id']}", disabled=s["status"] == "allowed"):
+            if c2.button("Allow", key=f"al-{s['id']}", disabled=s["status"] == "allowed", type="primary"):
                 apply_subscription_decision(s["id"], "allowed", f"Owner Console ({OWNER_NAME})")
                 st.rerun()
             if c3.button("Deny", key=f"dn-{s['id']}", disabled=s["status"] == "denied"):
